@@ -61,6 +61,7 @@ changed after an export call.
 | `sess_reset` | (s, test: i32) → status | fresh machine for test `test`, or −1 for an interactive run |
 | `sess_step` | (s, n) → status | execute up to `n` instructions, ignoring breakpoints |
 | `sess_run` | (s, max_cycles) → status | run one time slice of at most `max_cycles` cycles; stops at breakpoints |
+| `sess_run_to` | (s, mode, arg, max_cycles) → status \| 0x100 | run one time slice towards a goal: `mode` 0 = continue, 1 = step over, 2 = step out, 3 = run to address `arg` ([Run goals](#run-goals)); the result has bit 0x100 set while the goal is still pending |
 | `sess_back` | (s, n) → status | go back `n` steps (= `goto(steps − n)`, not below 0) |
 | `sess_goto` | (s, step) → status | restore the state after exactly `step` steps |
 | `sess_back_to_change` | (s, kind, target) → status | go to just before the last change of a register/word/byte |
@@ -289,6 +290,48 @@ snapshots, breakpoints and line counters.
   `r4`–`r7`, `fp` and `sp` must equal their values before the call (`check.abi_clobbered`), followed
   by the test's other expectations.
 
+### Run goals
+
+`sess_run_to(s, mode, arg, max_cycles)` is `sess_run` with a reason to stop early. It is ordinary
+forward execution: snapshots, the edit log, line counters, `goto` and `back` work as after
+`sess_run`, and like `sess_run` it executes at least one instruction and stops for a halt, a
+fault, waiting input, an exhausted budget, the trap of a function test and breakpoints (not on the
+first instruction of the call).
+
+| `mode` | Name | Goal |
+|---|---|---|
+| 0 | continue | none: the same run as `sess_run` |
+| 1 | over | if the instruction at `pc` is `call L` or `call rs`: run until that call has returned; otherwise exactly `sess_step(s, 1)` (which ignores breakpoints) |
+| 2 | out | run until the current function has returned, that is, just after its `ret` |
+| 3 | address | run until `pc == arg`; `arg` must be an instruction address as for `sess_bp` |
+
+- **Call depth, not `sp`.** Over and out count calls: every *executed* `call L` / `call rs` adds 1
+  to a depth, every executed `ret` subtracts 1 (an instruction that faults does not execute). Out
+  starts at depth 0 and is reached by the `ret` that takes the depth below 0; over is reached by
+  the `ret` that matches its call. A recursive function or one with temporaries on the stack
+  therefore stops in the activation it started in. The depth only follows `call` and `ret`: code
+  that returns in another way (`pop` and `jmp rs`) or pushes a return address by hand is not
+  recognised, and the run then continues to its next stop. In the main program "out" has no `ret`
+  to wait for and runs to the end. Which words are `call`/`ret` is computed once per program (code
+  is not writable).
+- **Result.** `0xFFFFFFFF` for an invalid handle, `mode > 3` or a bad address (check this first: it
+  has every bit set). Otherwise the low byte is the status code and bit 8 (`0x100`) says whether
+  the goal is still **pending**:
+  - `0x100` (PAUSED, pending): only the time slice is used up. Call again with the same `mode` and
+    `arg` to continue; the call depth is kept in the session.
+  - `0` (PAUSED, not pending): the goal is reached. In mode 0 this never happens.
+  - any other status: the run stopped for that reason and the goal is dropped. The next
+    `sess_run_to` starts a new goal from the current state (for example "over" after a breakpoint
+    inside the called function is a single step, "out" finishes that function).
+  `StateView.status` holds the plain status code without the flag.
+- **Dropping a pending goal.** A `sess_run_to` with a different `mode` or `arg` replaces it.
+  `sess_assemble`, `sess_reset`, `sess_step`, `sess_run`, `sess_back`, `sess_goto`,
+  `sess_back_to_change` and `sess_set_reg` drop it; breakpoint and input calls do not.
+- If the goal and something else coincide at the same instruction boundary, the goal wins: a
+  breakpoint on the instruction where the goal is reached reports `0` (the next run starts on it
+  and passes it, as after `sess_step`), and a budget that ends exactly there is reported by the
+  next call. A function test that returns to `__trap` is HALTED.
+
 ## `web/js/vm.js` contract
 
 `vm.js` is the only JavaScript module that touches WebAssembly.
@@ -296,7 +339,7 @@ snapshots, breakpoints and line counters.
 - `loadVm(urlOrBytes)` instantiates the module (in the browser with
   `WebAssembly.instantiateStreaming`, falling back to `arrayBuffer()`; under Node from bytes),
   checks `abi_version() === 1`, and returns the VM object.
-- Class `Session` with the methods `assemble`, `reset`, `step`, `run`, `back`, `goto`,
+- Class `Session` with the methods `assemble`, `reset`, `step`, `run`, `runTo`, `back`, `goto`,
   `backToChange`, `setReg`, `setBreakpoint`, `clearBreakpoints`, `pushInt`, `pushText`,
   `closeInput`, `state`, `memory`, `shadow`, `output`, `fault`, `symbols`, `lineMap`, `lineCounts`,
   `frames`, `heap`, `disasm`, `check`, `runTests`, `digest`, `free`.
@@ -319,6 +362,9 @@ snapshots, breakpoints and line counters.
   image named by its `expect_screen` (in packed levels `__ref_NAME`), for `reference` the screen
   from `sess_reference_screen` (unpacked levels), `null` without a screen expectation; for hidden
   tests `sess_reference_screen` if available.
+- `runTo(mode, arg = 0, maxCycles = 50000)` decodes the result of `sess_run_to` into
+  `{status, pending}` (`{status: 0xFFFFFFFF, pending: false}` for an argument error); the mode
+  numbers are `GOAL` in `web/js/machine.js`.
 - Status results are unsigned numbers (`0xFFFFFFFF` for handle/argument errors). `memory()` and
   `shadow()` return live views; fetch them again after every call. `output()` returns
   `[{kind, value}]` for the visible entries. `state()` decodes the `StateView` with the field

@@ -12,6 +12,9 @@ export const STATUS = Object.freeze({
   ERROR: 0xffffffff,
 });
 
+/** `mode` of Session.runTo (docs/ABI.md "Run goals"). */
+export const GOAL = Object.freeze({ CONTINUE: 0, OVER: 1, OUT: 2, ADDRESS: 3 });
+
 export const STATUS_NAME = Object.freeze({
   0: 'paused', 1: 'halted', 2: 'fault', 3: 'breakpoint', 4: 'waiting', 5: 'budget', 6: 'not_assembled',
 });

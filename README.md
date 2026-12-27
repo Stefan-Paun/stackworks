@@ -125,7 +125,7 @@ player code ───┤
    session (debugger, time travel) · runner (tests, metrics)
                │
                ▼
-   WebAssembly (crates/wasm: C ABI, 42 functions, no imports, about 205 KiB)
+   WebAssembly (crates/wasm: C ABI, 43 functions, no imports, about 205 KiB)
                │
                ▼
    web/js/vm.js (the only module that touches WebAssembly)

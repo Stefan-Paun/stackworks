@@ -125,7 +125,7 @@ Spielercode ───┤
    Sitzung (Debugger, Zeitreise) · Testlauf (Tests, Kennzahlen)
                │
                ▼
-   WebAssembly (crates/wasm: C-ABI, 42 Funktionen, keine Importe, rund 205 KiB)
+   WebAssembly (crates/wasm: C-ABI, 43 Funktionen, keine Importe, rund 205 KiB)
                │
                ▼
    web/js/vm.js (das einzige Modul, das WebAssembly anfasst)

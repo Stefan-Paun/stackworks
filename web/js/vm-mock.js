@@ -10,6 +10,7 @@
 //   const s = vm.newSession(lv | null);      // null = sandbox
 //   s.assemble(src) → {ok, size, diagnostics:[{key,file,line,col,len,args}]}
 //   s.reset(test) s.step(n) s.run(maxCycles) s.back(n) s.goto(step)
+//   s.runTo(mode, arg, maxCycles) → {status, pending}   (step over / out / run to address)
 //   s.backToChange(kind, target) s.setReg(reg, value)   (reg 10 = flag word)
 //   s.setBreakpoint(addr, on) s.clearBreakpoints()
 //   s.pushInt(v) s.pushText(str) s.closeInput()
@@ -26,7 +27,7 @@
 // segment checks, heap with red zones, frames, time travel via snapshots.
 // It is not the reference implementation; the Rust core is.
 
-import { STATUS, SEGMENTS, readWord } from './machine.js';
+import { GOAL, STATUS, SEGMENTS, readWord } from './machine.js';
 import { MOCK_CHAPTERS, MOCK_LEVELS } from './mock-levels.js';
 
 const REGS = { r0: 0, r1: 1, r2: 2, r3: 3, r4: 4, r5: 5, r6: 6, r7: 7, fp: 8, sp: 9 };
@@ -854,6 +855,7 @@ export class Session {
     if (!this.asm) return STATUS.NOT_ASSEMBLED;
     this.testIndex = test;
     this.machine = this.build(test);
+    this.goal = null;
     this.edits = [];
     this.snapshots = [cloneState(this.machine.s)];
     this.k = 1024;
@@ -913,6 +915,7 @@ export class Session {
 
   step(n = 1) {
     if (!this.machine) return STATUS.NOT_ASSEMBLED;
+    this.goal = null;
     if (this.canRun()) this.advance(n, false);
     this.sync();
     return this.machine.s.status;
@@ -920,13 +923,59 @@ export class Session {
 
   run(maxCycles = 50000) {
     if (!this.machine) return STATUS.NOT_ASSEMBLED;
+    this.goal = null;
     if (this.canRun()) this.advance(Infinity, true, maxCycles);
     this.sync();
     return this.machine.s.status;
   }
 
+  /**
+   * Simple version of sess_run_to (docs/ABI.md "Run goals"): the call depth counts executed
+   * `call` (+1) and `ret` (−1); a pending goal lives until something else moves the machine.
+   */
+  runTo(mode, arg = 0, maxCycles = 50000) {
+    if (!this.machine) return { status: STATUS.NOT_ASSEMBLED, pending: false };
+    const m = this.machine;
+    const delta = () => {
+      const name = m.program.instrs.get(m.s.pc)?.m;
+      return name === 'call' || name === 'callr' ? 1 : name === 'ret' ? -1 : 0;
+    };
+    if (![GOAL.CONTINUE, GOAL.OVER, GOAL.OUT, GOAL.ADDRESS].includes(mode)) return { status: STATUS.ERROR, pending: false };
+    if (mode === GOAL.ADDRESS && !m.program.instrs.has(arg)) return { status: STATUS.ERROR, pending: false };
+    const target = mode === GOAL.ADDRESS ? arg : 0;
+    let goal = this.goal;
+    this.goal = null;
+    if (!goal || goal.mode !== mode || goal.target !== target) {
+      if (mode === GOAL.OVER && !(this.canRun() && delta() === 1)) return { status: this.step(1), pending: false };
+      goal = { mode, target, depth: mode === GOAL.OVER ? -1 : 0 };
+    }
+    const depthGoal = mode === GOAL.OVER || mode === GOAL.OUT;
+    const startCycles = m.s.cycles;
+    let first = true;
+    let reached = false;
+    if (m.s.status === STATUS.BREAKPOINT) m.s.status = STATUS.PAUSED;
+    while (m.s.status === STATUS.PAUSED && !reached) {
+      if (!first && this.breakpoints.has(m.s.pc)) { m.s.status = STATUS.BREAKPOINT; break; }
+      first = false;
+      const d = delta();
+      const steps = m.s.steps;
+      this.tick();
+      if (m.s.steps !== steps) {
+        if (depthGoal) { goal.depth += d; reached = d < 0 && goal.depth < 0; }
+        else if (mode === GOAL.ADDRESS) reached = m.s.status === STATUS.PAUSED && m.s.pc === target;
+      }
+      if (m.s.cycles - startCycles >= maxCycles) break;
+    }
+    if (m.s.steps > this.maxStep) this.maxStep = m.s.steps;
+    this.sync();
+    const pending = !reached && m.s.status === STATUS.PAUSED;
+    if (pending) this.goal = goal;
+    return { status: m.s.status, pending };
+  }
+
   goto(target) {
     if (!this.machine) return STATUS.NOT_ASSEMBLED;
+    this.goal = null;
     const m = this.machine;
     const t = Math.max(0, Math.min(Math.floor(target), this.maxStep));
     if (t < m.s.steps) {
@@ -974,6 +1023,7 @@ export class Session {
     const s = this.machine.s;
     if (!(s.status === STATUS.PAUSED || s.status === STATUS.BREAKPOINT)) return STATUS.ERROR;
     if (!(reg >= 0 && reg <= 10)) return STATUS.ERROR;
+    this.goal = null;
     this.edits = this.edits.filter((e) => e.step < s.steps || (e.step === s.steps && e.reg !== reg));
     this.snapshots = this.snapshots.filter((x) => x.steps <= s.steps);
     this.edits.push({ step: s.steps, reg, value: value >>> 0 });

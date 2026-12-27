@@ -7,6 +7,8 @@
 //   const s = vm.newSession(lv | null);      // null = sandbox
 //   s.assemble(src) → {ok, size, diagnostics:[{key,file,line,col,len,args}]}
 //   s.reset(test = -1) s.step(n = 1) s.run(maxCycles = 50000) s.back(n = 1) s.goto(step)
+//   s.runTo(mode, arg = 0, maxCycles = 50000) → {status, pending}   (mode: GOAL in machine.js;
+//       pending = only the time slice ended, call again with the same arguments)
 //   s.backToChange(kind, target) s.setReg(reg, value)   (reg 10 = flag word, 11 = pc)
 //   s.setBreakpoint(addr, on) → 1 | 0   s.clearBreakpoints()
 //   s.pushInt(v) s.pushText(str) s.closeInput() → status
@@ -29,6 +31,7 @@
 export const ABI_VERSION = 1;
 export const STATUS_ERROR = 0xffffffff;
 const NOT_ASSEMBLED = 6;
+const RUN_PENDING = 0x100; // sess_run_to: the goal is still pending after the slice
 const VIEW_WORDS = 24; // StateView: 96 bytes
 const MEM_BYTES = 65536;
 const SHADOW_BYTES = 4096;
@@ -416,6 +419,13 @@ class Session {
   step(n = 1) { return this.status('sess_step', clampU32(n)); }
   run(maxCycles = 50000) { return this.status('sess_run', clampU32(maxCycles)); }
   back(n = 1) { return this.status('sess_back', clampU32(n)); }
+
+  /** One time slice towards a goal (docs/ABI.md "Run goals"). */
+  runTo(mode, arg = 0, maxCycles = 50000) {
+    const r = this.status('sess_run_to', mode >>> 0, arg >>> 0, clampU32(maxCycles));
+    if (r === STATUS_ERROR) return { status: r, pending: false };
+    return { status: r & 0xff, pending: (r & RUN_PENDING) !== 0 };
+  }
   goto(step) { return this.status('sess_goto', clampU32(step)); }
   backToChange(kind, target) { return this.status('sess_back_to_change', kind >>> 0, target >>> 0); }
 
