@@ -4,6 +4,9 @@ import { svg } from './dom.js';
 
 const P = {
   step: ['M5 5l8 7-8 7', 'M17 5v14'],
+  stepOver: ['M4 14a8 8 0 0 1 15.5-2.5', 'M20 6v5.5h-5.5', 'M11 18h2v2h-2z'],
+  stepOut: ['M12 14V4', 'M7.5 8.5L12 4l4.5 4.5', 'M11 18h2v2h-2z'],
+  toLine: ['M3 12h10', 'M9.5 8l4 4-4 4', 'M17 5h4', 'M19 5v14', 'M17 19h4'],
   back: ['M19 5l-8 7 8 7', 'M7 5v14'],
   run: ['M7 4.5l12 7.5-12 7.5z'],
   pause: ['M8 5v14', 'M16 5v14'],

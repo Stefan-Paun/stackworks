@@ -12,7 +12,7 @@ export const STATUS = Object.freeze({
   ERROR: 0xffffffff,
 });
 
-/** `mode` of Session.runTo (docs/ABI.md "Run goals"). */
+/** `mode` of Session.runTo (docs/ABI.md "Run goals"); CONTINUE goes on with the pending goal. */
 export const GOAL = Object.freeze({ CONTINUE: 0, OVER: 1, OUT: 2, ADDRESS: 3 });
 
 export const STATUS_NAME = Object.freeze({

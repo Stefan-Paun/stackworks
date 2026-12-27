@@ -453,9 +453,9 @@ pub extern "C" fn sess_run(s: u32, max_cycles: u32) -> u32 {
     sess_u32(s, |x| x.session.run(max_cycles as u64).code())
 }
 
-/// Runs one time slice towards a goal: `mode` 0 = continue, 1 = step over, 2 = step out,
-/// 3 = run to the instruction address `arg`. The result is the status, plus 0x100 while the goal
-/// is still pending after the slice (call again with the same arguments).
+/// Runs one time slice towards a goal: `mode` 1 = step over, 2 = step out, 3 = run to the
+/// instruction address `arg`, 0 = continue the pending goal. The result is the status, plus
+/// 0x100 while the goal is still pending after the slice (call again with mode 0).
 #[unsafe(no_mangle)]
 pub extern "C" fn sess_run_to(s: u32, mode: u32, arg: u32, max_cycles: u32) -> u32 {
     sess_u32(s, |x| match GoalMode::from_code(mode) {

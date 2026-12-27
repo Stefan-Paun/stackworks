@@ -8,7 +8,7 @@
 //   s.assemble(src) → {ok, size, diagnostics:[{key,file,line,col,len,args}]}
 //   s.reset(test = -1) s.step(n = 1) s.run(maxCycles = 50000) s.back(n = 1) s.goto(step)
 //   s.runTo(mode, arg = 0, maxCycles = 50000) → {status, pending}   (mode: GOAL in machine.js;
-//       pending = only the time slice ended, call again with the same arguments)
+//       pending = only the time slice ended, continue with s.runTo(GOAL.CONTINUE))
 //   s.backToChange(kind, target) s.setReg(reg, value)   (reg 10 = flag word, 11 = pc)
 //   s.setBreakpoint(addr, on) → 1 | 0   s.clearBreakpoints()
 //   s.pushInt(v) s.pushText(str) s.closeInput() → status

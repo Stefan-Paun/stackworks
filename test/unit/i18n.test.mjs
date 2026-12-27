@@ -67,7 +67,7 @@ test('key families built at run time exist', () => {
     'regs.flag.': ['Z', 'N', 'C', 'V'],
     'result.badge.': ['compact', 'fast', 'compact.rule', 'fast.rule'],
     'plan.state.': ['solved', 'open', 'locked'],
-    'help.': ['step', 'back', 'runPause', 'restart', 'breakpoint', 'tests', 'help'],
+    'help.': ['step', 'stepOver', 'stepOut', 'runToLine', 'back', 'runPause', 'restart', 'breakpoint', 'tests', 'help'],
     'nav.': ['home', 'sandbox', 'setzwerk', 'manual', 'about'],
     'about.': ['what.title', 'privacy.title', 'progress.title', 'keys.title', 'licenses.title', 'ai.title', 'engine.title'],
     'sandbox.ex.': ['count', 'echo', 'hello', 'list', 'flood', 'count.note', 'echo.note', 'hello.note', 'list.note', 'flood.note'],

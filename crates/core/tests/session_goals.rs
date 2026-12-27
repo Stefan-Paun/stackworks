@@ -86,7 +86,13 @@ fn to(s: &mut Session, label: &str) {
 fn sliced(s: &mut Session, mode: GoalMode, arg: u32, slice: u64) -> (RunResult, u32) {
     let mut n = 0;
     loop {
-        let r = s.run_to(mode, arg, slice).expect("valid arguments");
+        // Only the first slice names the goal; the others continue it.
+        let (m, a) = if n == 0 {
+            (mode, arg)
+        } else {
+            (GoalMode::Continue, 0)
+        };
+        let r = s.run_to(m, a, slice).expect("valid arguments");
         n += 1;
         assert!(n < 100_000, "goal never ends");
         if !r.pending {
@@ -330,9 +336,11 @@ fn a_pending_goal_is_dropped_by_everything_that_moves_the_state() {
         ("run", |s| {
             s.run(1);
         }),
-        ("other goal", |s| {
-            s.run_to(GoalMode::Address, 0x100, 1).expect("valid");
-            s.goto(1);
+        ("breakpoint", |s| {
+            let a = s.state().pc + 4;
+            s.set_breakpoint(a, true);
+            let r = s.run_to(GoalMode::Continue, 0, BIG).expect("valid");
+            assert_eq!(r.status, Status::Breakpoint);
         }),
     ];
     for (name, act) in actions {
@@ -517,4 +525,39 @@ spin:   sub r0, 1
     assert_eq!(s.digest(), before);
     reach(&mut s, GoalMode::Over, 0);
     assert_eq!(s.digest(), end);
+}
+
+#[test]
+fn a_new_goal_replaces_the_pending_one_and_continue_resumes_it() {
+    let mut s = session();
+    to(&mut s, "call1");
+    // Pending "over", two instructions into `sum`.
+    assert!(s.run_to(GoalMode::Over, 0, 1).expect("valid").pending);
+    assert!(s.run_to(GoalMode::Continue, 0, 1).expect("valid").pending);
+    let inside = s.steps();
+    // "Over" again is a new command: not on a call, so one step, and nothing stays pending.
+    reach(&mut s, GoalMode::Over, 0);
+    assert_eq!(s.steps(), inside + 1);
+    // Without a pending goal, "continue" is a plain run.
+    let r = go(&mut s, GoalMode::Continue, 0);
+    assert_eq!(r.status, Status::Halted);
+
+    // "Out" replaces a pending "over" and counts from the current function.
+    let mut s = session();
+    to(&mut s, "call1");
+    assert!(s.run_to(GoalMode::Over, 0, 1).expect("valid").pending);
+    reach(&mut s, GoalMode::Out, 0);
+    assert_eq!(s.state().pc, addr(&s, "back1"));
+
+    // The arguments of "continue" do not matter, not even a bad address.
+    let mut s = session();
+    let back2 = addr(&s, "back2");
+    assert!(
+        s.run_to(GoalMode::Address, back2, 1)
+            .expect("valid")
+            .pending
+    );
+    let r = s.run_to(GoalMode::Continue, 2, BIG).expect("valid");
+    assert_eq!((r.status, r.pending), (Status::Paused, false));
+    assert_eq!(s.state().pc, back2);
 }

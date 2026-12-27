@@ -451,7 +451,8 @@ impl Session {
     /// halt, fault, input, budget, the trap of a function test and breakpoints, and it executes
     /// at least one instruction.
     ///
-    /// - `Continue`: no goal; a PAUSED result is always `pending`.
+    /// - `Continue`: continues the pending goal with a new time slice. Without one it is a plain
+    ///   run like [`Session::run`], whose PAUSED result is always `pending`.
     /// - `Over`: if the instruction at `pc` is a `call`, runs until that call has returned (the
     ///   call depth is back where it started); otherwise exactly [`Session::step`]`(1)`.
     /// - `Out`: runs until the `ret` of the current function has executed. In the main program
@@ -459,11 +460,11 @@ impl Session {
     /// - `Address`: runs until `pc == arg`. `arg` must be an instruction address as for
     ///   [`Session::set_breakpoint`], else [`SessionError::BadArg`].
     ///
-    /// When the slice ends first, the result is PAUSED with `pending` set and the goal is kept:
-    /// the next `run_to` with the same mode (and the same address) continues it, any other
-    /// `run_to` replaces it. Everything else that moves or edits the state (`reset`, `assemble`,
-    /// `step`, `run`, `goto`, `back`, `back_to_change`, `set_reg`) drops a pending goal, and so
-    /// does every stop other than the end of a slice.
+    /// `Over`, `Out` and `Address` always start a new goal from the current state. When the slice
+    /// ends first, the result is PAUSED with `pending` set and the goal is kept for `Continue`.
+    /// Everything else that moves or edits the state (`reset`, `assemble`, `step`, `run`, `goto`,
+    /// `back`, `back_to_change`, `set_reg`) drops a pending goal, and so does every stop other
+    /// than the end of a slice.
     pub fn run_to(
         &mut self,
         mode: GoalMode,
@@ -484,8 +485,7 @@ impl Session {
             GoalMode::Address => arg,
             _ => 0,
         };
-        let resumed = matches!(self.goal, Some(g) if g.mode == mode && g.addr == addr);
-        if !resumed {
+        if mode != GoalMode::Continue || self.goal.is_none() {
             let st = &self.machine.state;
             let depth = match mode {
                 // The call itself takes the depth to 0, its `ret` below.

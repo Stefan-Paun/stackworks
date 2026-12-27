@@ -5,6 +5,9 @@
 
 export const SHORTCUTS = [
   { key: 's', action: 'step' },
+  { key: 'o', action: 'stepOver' },
+  { key: 'u', action: 'stepOut' },
+  { key: 'g', action: 'runToLine' },
   { key: 'z', action: 'back' },
   { key: 'l', action: 'runPause' },
   { key: 'r', action: 'restart' },

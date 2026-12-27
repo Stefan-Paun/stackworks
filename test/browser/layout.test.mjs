@@ -15,6 +15,8 @@ const CUT = `(() => {
   const out = [];
   for (const e of document.querySelectorAll('.dbg .dbg-primary, .dbg .dbg-btn, .appbar .brand, .appbar .lang-link, .appbar .icon-btn')) {
     const r = e.getBoundingClientRect();
+    // Step over, step out and run to line are left out on the phone layout on purpose.
+    if (innerWidth < 760 && e.classList.contains('dbg-extra') && getComputedStyle(e).display === 'none') continue;
     if (r.width === 0 || r.height === 0) { out.push(e.className + ': not rendered'); continue; }
     if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5) out.push(e.className + ': ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(','));
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

@@ -167,6 +167,9 @@ Everything can be played with the keyboard. `?` shows this table in the game:
 | Key | Action |
 |---|---|
 | `S` | execute one step |
+| `O` | step over: run a whole call as one step |
+| `U` | step out: run until the current function returns |
+| `G` | run to the line of the caret in the editor |
 | `Z` | one step back |
 | `L` | start or pause a run |
 | `R` | restart the test case |

@@ -61,7 +61,7 @@ changed after an export call.
 | `sess_reset` | (s, test: i32) → status | fresh machine for test `test`, or −1 for an interactive run |
 | `sess_step` | (s, n) → status | execute up to `n` instructions, ignoring breakpoints |
 | `sess_run` | (s, max_cycles) → status | run one time slice of at most `max_cycles` cycles; stops at breakpoints |
-| `sess_run_to` | (s, mode, arg, max_cycles) → status \| 0x100 | run one time slice towards a goal: `mode` 0 = continue, 1 = step over, 2 = step out, 3 = run to address `arg` ([Run goals](#run-goals)); the result has bit 0x100 set while the goal is still pending |
+| `sess_run_to` | (s, mode, arg, max_cycles) → status \| 0x100 | run one time slice towards a goal: `mode` 1 = step over, 2 = step out, 3 = run to address `arg`, 0 = continue the pending goal ([Run goals](#run-goals)); the result has bit 0x100 set while the goal is still pending |
 | `sess_back` | (s, n) → status | go back `n` steps (= `goto(steps − n)`, not below 0) |
 | `sess_goto` | (s, step) → status | restore the state after exactly `step` steps |
 | `sess_back_to_change` | (s, kind, target) → status | go to just before the last change of a register/word/byte |
@@ -300,7 +300,7 @@ first instruction of the call).
 
 | `mode` | Name | Goal |
 |---|---|---|
-| 0 | continue | none: the same run as `sess_run` |
+| 0 | continue | the pending goal, with a new time slice (`arg` is ignored); without a pending goal a plain run like `sess_run` |
 | 1 | over | if the instruction at `pc` is `call L` or `call rs`: run until that call has returned; otherwise exactly `sess_step(s, 1)` (which ignores breakpoints) |
 | 2 | out | run until the current function has returned, that is, just after its `ret` |
 | 3 | address | run until `pc == arg`; `arg` must be an instruction address as for `sess_bp` |
@@ -317,14 +317,16 @@ first instruction of the call).
 - **Result.** `0xFFFFFFFF` for an invalid handle, `mode > 3` or a bad address (check this first: it
   has every bit set). Otherwise the low byte is the status code and bit 8 (`0x100`) says whether
   the goal is still **pending**:
-  - `0x100` (PAUSED, pending): only the time slice is used up. Call again with the same `mode` and
-    `arg` to continue; the call depth is kept in the session.
-  - `0` (PAUSED, not pending): the goal is reached. In mode 0 this never happens.
+  - `0x100` (PAUSED, pending): only the time slice is used up. Call again with mode 0 to
+    continue; the call depth is kept in the session.
+  - `0` (PAUSED, not pending): the goal is reached. A plain run (mode 0 without a pending goal)
+    never reports this.
   - any other status: the run stopped for that reason and the goal is dropped. The next
     `sess_run_to` starts a new goal from the current state (for example "over" after a breakpoint
     inside the called function is a single step, "out" finishes that function).
   `StateView.status` holds the plain status code without the flag.
-- **Dropping a pending goal.** A `sess_run_to` with a different `mode` or `arg` replaces it.
+- **Dropping a pending goal.** Modes 1–3 always start a new goal from the current state and
+  replace a pending one, so the caller names the goal once and then repeats mode 0.
   `sess_assemble`, `sess_reset`, `sess_step`, `sess_run`, `sess_back`, `sess_goto`,
   `sess_back_to_change` and `sess_set_reg` drop it; breakpoint and input calls do not.
 - If the goal and something else coincide at the same instruction boundary, the goal wins: a

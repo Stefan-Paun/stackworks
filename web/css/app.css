@@ -333,6 +333,14 @@ html[data-view='level'] body, html[data-view='sandbox'] body { overflow: hidden;
 .timeline-out { font-size: var(--fs-s); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timeline-out .tl-step { color: var(--ink); }
 @media (max-width: 1599px) { .dbg-btn kbd { display: none; } }
+/* Step over, step out, run to line: icon only (the title names them) until the bar has room. */
+@media (max-width: 2099px) { .dbg-extra .btn-label { display: none; } .dbg-extra { padding: 0 var(--s2); } }
+@media (max-width: 1699px) { .dbg-extra kbd { display: none; } }
+/* They take room from the step readout, so the two labels that go on tablets go a little earlier. */
+@media (max-width: 1439px) {
+  .timeline-label, .test-pick > span { display: none; }
+  .timeline { grid-template-columns: minmax(120px, 1fr) minmax(0, auto); }
+}
 @media (max-width: 1599px) { .timeline-out .tl-cyc { display: none; } }
 .test-pick { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--fs-s); color: var(--ink-2); font-weight: 600; }
 .test-select { font-family: var(--font-mono); font-size: var(--fs-s); min-height: 32px; max-width: 22ch; text-overflow: ellipsis; }
@@ -889,6 +897,8 @@ input.reg-input { width: 100%; height: 22px; min-height: 22px; text-align: right
   .dbg-primary .lbl-long { display: none; }
   .dbg-primary .lbl-short { display: inline; }
   .dbg-group { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* Step over, step out and run to line stay off the phone: the row has four columns. */
+  .dbg-extra { display: none; }
   .ws-mobile-tabs {
     display: flex; position: sticky; top: var(--appbar-h); z-index: 10;
     overflow-x: auto; scrollbar-width: none; background: var(--paper);

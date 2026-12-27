@@ -59,7 +59,7 @@ test('mock runTo: slices, breakpoints and errors', async () => {
   s.step(1);
   let r;
   let slices = 0;
-  do { r = s.runTo(GOAL.OVER, 0, 4); slices += 1; } while (r.pending && slices < 1000);
+  do { r = s.runTo(slices === 0 ? GOAL.OVER : GOAL.CONTINUE, 0, 4); slices += 1; } while (r.pending && slices < 1000);
   assert.deepEqual(r, REACHED);
   assert.ok(slices > 3);
   assert.equal(s.state().pc, at('back1'));

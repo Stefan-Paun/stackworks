@@ -931,7 +931,7 @@ export class Session {
 
   /**
    * Simple version of sess_run_to (docs/ABI.md "Run goals"): the call depth counts executed
-   * `call` (+1) and `ret` (−1); a pending goal lives until something else moves the machine.
+   * `call` (+1) and `ret` (−1); GOAL.CONTINUE goes on with the goal a slice left pending.
    */
   runTo(mode, arg = 0, maxCycles = 50000) {
     if (!this.machine) return { status: STATUS.NOT_ASSEMBLED, pending: false };
@@ -942,14 +942,14 @@ export class Session {
     };
     if (![GOAL.CONTINUE, GOAL.OVER, GOAL.OUT, GOAL.ADDRESS].includes(mode)) return { status: STATUS.ERROR, pending: false };
     if (mode === GOAL.ADDRESS && !m.program.instrs.has(arg)) return { status: STATUS.ERROR, pending: false };
-    const target = mode === GOAL.ADDRESS ? arg : 0;
-    let goal = this.goal;
+    let goal = mode === GOAL.CONTINUE ? this.goal : null;
     this.goal = null;
-    if (!goal || goal.mode !== mode || goal.target !== target) {
+    if (!goal) {
       if (mode === GOAL.OVER && !(this.canRun() && delta() === 1)) return { status: this.step(1), pending: false };
-      goal = { mode, target, depth: mode === GOAL.OVER ? -1 : 0 };
+      goal = { mode, target: mode === GOAL.ADDRESS ? arg : 0, depth: mode === GOAL.OVER ? -1 : 0 };
     }
-    const depthGoal = mode === GOAL.OVER || mode === GOAL.OUT;
+    const { target } = goal;
+    const depthGoal = goal.mode === GOAL.OVER || goal.mode === GOAL.OUT;
     const startCycles = m.s.cycles;
     let first = true;
     let reached = false;
@@ -962,7 +962,7 @@ export class Session {
       this.tick();
       if (m.s.steps !== steps) {
         if (depthGoal) { goal.depth += d; reached = d < 0 && goal.depth < 0; }
-        else if (mode === GOAL.ADDRESS) reached = m.s.status === STATUS.PAUSED && m.s.pc === target;
+        else if (goal.mode === GOAL.ADDRESS) reached = m.s.status === STATUS.PAUSED && m.s.pc === target;
       }
       if (m.s.cycles - startCycles >= maxCycles) break;
     }

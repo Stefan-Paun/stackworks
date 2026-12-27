@@ -20,13 +20,13 @@ use crate::machine::Status;
 use crate::program::Program;
 
 /// Flag in the result code of `run_to`: the time slice is used up and the goal is still pending;
-/// calling again with the same mode (and address) continues it.
+/// calling again with [`GoalMode::Continue`] continues it.
 pub const RUN_PENDING: u32 = 0x100;
 
 /// `mode` argument of `run_to`. The numeric values are the ABI codes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GoalMode {
-    /// Plain run, like `run`: stops only for breakpoints and the end of the run.
+    /// Continue the pending goal; without one a plain run, like `run`.
     Continue = 0,
     /// On a `call`: run until the called function has returned; otherwise a single step.
     Over = 1,
@@ -68,6 +68,7 @@ impl RunResult {
 /// A goal that is being worked on across time slices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Goal {
+    /// The mode the goal was started with (`Continue` = plain run).
     pub mode: GoalMode,
     /// Target address for [`GoalMode::Address`], else 0.
     pub addr: u32,
