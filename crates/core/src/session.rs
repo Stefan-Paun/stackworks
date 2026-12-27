@@ -27,12 +27,14 @@
 //! the (deterministic) future and are overwritten when output is produced again.
 
 mod call;
+mod goal;
 mod inspect;
 mod lines;
 
 pub use call::{
     CALLEE_SAVED, CallInfo, Clobbered, call_registers, prepare_call, run_to_end, start_test,
 };
+pub use goal::{GoalMode, RUN_PENDING, RunResult};
 pub use inspect::{Frame, HeapBlockInfo, StateView, frame_chain, heap_blocks};
 pub use lines::LineCounter;
 
@@ -49,6 +51,7 @@ use crate::isa::Reg;
 use crate::level::MemSpec;
 use crate::machine::{Machine, MachineConfig, MachineState, RunObserver, Status, Tapes};
 use crate::program::{LineEntry, Program, Symbol};
+use goal::{CallMap, DepthWatch, Goal};
 
 /// `kind` argument of `back_to_change`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,6 +199,10 @@ pub struct Session {
     thinned: u32,
     /// Sorted by step (stable for edits at the same step).
     edits: Vec<Edit>,
+    /// Where the program's `call` and `ret` words are (for the call depth of a goal).
+    calls: CallMap,
+    /// The goal of [`Session::run_to`] while it is pending between two time slices.
+    goal: Option<Goal>,
 }
 
 impl Default for Session {
@@ -204,12 +211,18 @@ impl Default for Session {
     }
 }
 
-/// Observer for one chunk of execution: step limit, trap, breakpoints, line counters.
+/// Observer for one chunk of execution: step limit, trap, breakpoints, line counters and the
+/// call depth of a pending goal.
 struct Chunk<'a> {
     remaining: u64,
     trap: Option<u32>,
+    /// Target of an address goal.
+    stop_at: Option<u32>,
     breakpoints: &'a [u32],
     lines: &'a mut LineCounter,
+    depth: Option<DepthWatch<'a>>,
+    /// Set when the `ret` a goal waits for has executed (the chunk then ends like a step limit).
+    returned: bool,
 }
 
 impl RunObserver for Chunk<'_> {
@@ -217,6 +230,7 @@ impl RunObserver for Chunk<'_> {
     fn should_break(&mut self, pc: u32) -> bool {
         self.remaining == 0
             || Some(pc) == self.trap
+            || Some(pc) == self.stop_at
             || (!self.breakpoints.is_empty() && self.breakpoints.binary_search(&pc).is_ok())
     }
 
@@ -224,6 +238,12 @@ impl RunObserver for Chunk<'_> {
     fn executed(&mut self, pc: u32) {
         self.remaining -= 1;
         self.lines.count(pc);
+        if let Some(d) = &mut self.depth
+            && d.executed(pc)
+        {
+            self.remaining = 0;
+            self.returned = true;
+        }
     }
 }
 
@@ -275,6 +295,8 @@ impl Session {
             interval: SNAPSHOT_INTERVAL,
             thinned: 0,
             edits: Vec::new(),
+            calls: CallMap::default(),
+            goal: None,
         }
     }
 
@@ -306,6 +328,7 @@ impl Session {
     /// Loads an already assembled program (as [`Session::assemble`] does on success).
     pub fn load_program(&mut self, program: Program) {
         self.lines = LineCounter::new(&program);
+        self.calls = CallMap::new(&program);
         self.program = Some(program);
         self.breakpoints.clear();
         self.reset(None);
@@ -314,6 +337,8 @@ impl Session {
     fn unload(&mut self) {
         self.program = None;
         self.call = None;
+        self.calls = CallMap::default();
+        self.goal = None;
         self.breakpoints.clear();
         self.snapshots.clear();
         self.edits.clear();
@@ -330,6 +355,7 @@ impl Session {
     /// `set` addresses are skipped, bytes beyond 0xFFFF cut off, and a `call` label the program
     /// does not define gives a start fault (status FAULT, `fault.bad_jump_target`, step 0).
     pub fn reset(&mut self, setup: Option<TestSetup>) -> Status {
+        self.goal = None;
         let Some(program) = &self.program else {
             return Status::NotAssembled;
         };
@@ -404,6 +430,7 @@ impl Session {
         if n == 0 {
             return self.status();
         }
+        self.goal = None;
         let target = self.machine.state.steps.saturating_add(n);
         self.advance(target, u64::MAX, false)
     }
@@ -416,7 +443,70 @@ impl Session {
         if self.program.is_none() {
             return Status::NotAssembled;
         }
+        self.goal = None;
         self.advance(u64::MAX, max_cycles, true)
+    }
+
+    /// Runs one time slice towards a goal (see [`GoalMode`]); like [`Session::run`] it stops for
+    /// halt, fault, input, budget, the trap of a function test and breakpoints, and it executes
+    /// at least one instruction.
+    ///
+    /// - `Continue`: no goal; a PAUSED result is always `pending`.
+    /// - `Over`: if the instruction at `pc` is a `call`, runs until that call has returned (the
+    ///   call depth is back where it started); otherwise exactly [`Session::step`]`(1)`.
+    /// - `Out`: runs until the `ret` of the current function has executed. In the main program
+    ///   there is no such `ret`, so the run goes on to its end.
+    /// - `Address`: runs until `pc == arg`. `arg` must be an instruction address as for
+    ///   [`Session::set_breakpoint`], else [`SessionError::BadArg`].
+    ///
+    /// When the slice ends first, the result is PAUSED with `pending` set and the goal is kept:
+    /// the next `run_to` with the same mode (and the same address) continues it, any other
+    /// `run_to` replaces it. Everything else that moves or edits the state (`reset`, `assemble`,
+    /// `step`, `run`, `goto`, `back`, `back_to_change`, `set_reg`) drops a pending goal, and so
+    /// does every stop other than the end of a slice.
+    pub fn run_to(
+        &mut self,
+        mode: GoalMode,
+        arg: u32,
+        max_cycles: u64,
+    ) -> Result<RunResult, SessionError> {
+        let done = |status| RunResult {
+            status,
+            pending: false,
+        };
+        let Some(program) = &self.program else {
+            return Ok(done(Status::NotAssembled));
+        };
+        let addr = match mode {
+            GoalMode::Address if program.line_of(arg).is_none() => {
+                return Err(SessionError::BadArg);
+            }
+            GoalMode::Address => arg,
+            _ => 0,
+        };
+        let resumed = matches!(self.goal, Some(g) if g.mode == mode && g.addr == addr);
+        if !resumed {
+            let st = &self.machine.state;
+            let depth = match mode {
+                // The call itself takes the depth to 0, its `ret` below.
+                GoalMode::Over if resumable(st.status) && self.calls.is_call(st.pc) => -1,
+                GoalMode::Over => return Ok(done(self.step(1))),
+                _ => 0,
+            };
+            self.goal = Some(Goal { mode, addr, depth });
+        }
+        let status = self.advance(u64::MAX, max_cycles, true);
+        // `advance` clears the goal when it is reached; any other stop ends it as well.
+        let pending = status == Status::Paused && self.goal.is_some();
+        if !pending {
+            self.goal = None;
+        }
+        Ok(RunResult { status, pending })
+    }
+
+    /// `true` while a goal of [`Session::run_to`] waits for its next time slice.
+    pub fn goal_pending(&self) -> bool {
+        self.goal.is_some()
     }
 
     /// `goto(steps − n)`, not below 0.
@@ -431,6 +521,7 @@ impl Session {
         if self.program.is_none() {
             return Status::NotAssembled;
         }
+        self.goal = None;
         let cur = self.machine.state.steps;
         if t == cur {
             return self.status();
@@ -473,6 +564,7 @@ impl Session {
         if self.program.is_none() {
             return Ok(Status::NotAssembled);
         }
+        self.goal = None;
         let now = self.machine.state.steps;
         let mut seg_end = now;
         let mut j = self.snapshots.partition_point(|s| s.state.steps < now);
@@ -527,6 +619,7 @@ impl Session {
         if !resumable(status) {
             return Err(SessionError::NotPaused);
         }
+        self.goal = None;
         let t = self.machine.state.steps;
         self.snapshots.retain(|s| s.state.steps <= t);
         self.edits.retain(|e| e.step <= t);
@@ -609,7 +702,8 @@ impl Session {
     // -----------------------------------------------------------------------------------------
 
     /// Executes until step `target`, a stop (halt, fault, budget, input, trap), a breakpoint
-    /// (`use_bp`) or the end of the cycle slice. Splits the work into chunks that end at snapshot
+    /// (`use_bp`), the pending goal (which is cleared then; status PAUSED) or the end of the
+    /// cycle slice. Splits the work into chunks that end at snapshot
     /// boundaries and edit steps so both are handled exactly at their step.
     fn advance(&mut self, target: u64, max_cycles: u64, use_bp: bool) -> Status {
         let start_cycles = self.machine.state.cycles;
@@ -638,16 +732,30 @@ impl Session {
                 .find(|e| e.step > steps)
                 .map_or(u64::MAX, |e| e.step);
             let stop = target.min(next_snap).min(next_edit);
+            let stop_at = match self.goal {
+                Some(g) if g.mode == GoalMode::Address => Some(g.addr),
+                _ => None,
+            };
             let mut chunk = Chunk {
                 remaining: stop - steps,
                 trap,
+                stop_at,
                 breakpoints: if use_bp { &self.breakpoints } else { &[] },
                 lines: &mut self.lines,
+                depth: match &mut self.goal {
+                    Some(g) if g.watches_depth() => Some(DepthWatch {
+                        map: &self.calls,
+                        depth: &mut g.depth,
+                    }),
+                    _ => None,
+                },
+                returned: false,
             };
             self.machine
                 .run_observed(max_cycles.saturating_sub(used), &mut chunk);
             first = false;
             let limit_reached = chunk.remaining == 0;
+            let mut reached = chunk.returned;
             let st = &mut self.machine.state;
             if trap == Some(st.pc)
                 && matches!(
@@ -657,6 +765,17 @@ impl Session {
             {
                 // Function test: reaching the trap ends the run before its `halt` executes.
                 st.status = Status::Halted;
+            } else if stop_at == Some(st.pc)
+                && st.steps != steps
+                && matches!(
+                    st.status,
+                    Status::Paused | Status::Breakpoint | Status::BudgetExceeded
+                )
+            {
+                // Arrived at the address of the goal (a budget that ends here is reported by the
+                // next call, as for a step limit).
+                st.status = Status::Paused;
+                reached = true;
             } else if limit_reached
                 && matches!(st.status, Status::Breakpoint | Status::BudgetExceeded)
             {
@@ -668,7 +787,10 @@ impl Session {
                 self.arrive();
             }
             let status = self.machine.state.status;
-            if status != Status::Paused {
+            if reached {
+                self.goal = None;
+            }
+            if status != Status::Paused || reached {
                 return status;
             }
         }
