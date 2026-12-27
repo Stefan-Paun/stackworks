@@ -16,7 +16,7 @@ browser view and chapter 8 with five Setzwerk levels. What is still open is list
 | Levels | 35 levels in 9 chapters ([CURRICULUM.md](CURRICULUM.md)), 439 tests in total (326 hidden); parser, test runner, metrics, packer ([LEVELS.md](LEVELS.md)) |
 | Setzwerk | `crates/setz`: a small C-like language compiled to commented assembly (DE/EN comments), error keys, AST interpreter for the differential test ([SETZWERK.md](SETZWERK.md)); in the browser as `setz_compile` with the view `#/setzwerk` (source left, generated assembly right, debugged on the normal workspace); chapter 8 with 5 levels (`language = setz`), 79 tests |
 | CLI | `asm`, `dis`, `run` (also `--level`/`--test`/`--trace`), `check-levels --strict --mutate` (also Setzwerk levels), `pack-levels`, `compile`, `isa-table`, `fuzz-gen` |
-| WebAssembly | ABI v1: 43 functions plus `memory` (`setz_compile` added), no imports ([ABI.md](ABI.md), [abi-exports.txt](abi-exports.txt)); `web/js/vm.js` is the only module that touches it |
+| WebAssembly | ABI v1: 43 functions plus `memory` (`setz_compile` and `sess_run_to` added), no imports ([ABI.md](ABI.md), [abi-exports.txt](abi-exports.txt)); `web/js/vm.js` is the only module that touches it |
 | Interface | chapter plan, workspace (editor, debugger, registers, stack, screen, console, hex dump, heap map, tests, result), manual, sandbox with share links, about page with progress export/import; German and English; light and dark theme; offline through a service worker. The JavaScript stand-in `vm-mock.js` is only used with `?mock=1` |
 | Tooling | `npm run build/start/test/test:browser/check` via `tools/*.mjs`; CI workflows `test` (Rust, site on Linux and macOS with Node 22 and 24, browser, fuzz/differential), `pages`, `codeql`; Dependabot for actions |
 | Repository | README (EN/DE), CONTRIBUTING, SECURITY, CHANGELOG, CLAUDE.md, issue and pull request templates, MIT licence |
@@ -30,7 +30,7 @@ browser view and chapter 8 with five Setzwerk levels. What is still open is list
 | `npm run test:browser` | 22 passed |
 | `check-levels --strict --mutate levels/` | 35 levels good; 550 of 550 assembly deletions caught plus 27 of 27 Setzwerk statement deletions in chapter 8 (7 of them only because the program no longer compiles), 12 lines skipped with `; mutate:skip` |
 | Second solutions (`tests/solutions/`) | 28 solutions written from the task text and hints only, without the reference; all pass their levels (`crates/cli/tests/alt_solutions.rs`). Not included: the tutorial 0.1 and the sample level 2.2 |
-| `dist/wasm/stapelwerk.wasm` | 209 893 bytes (limit 300 KiB); with the Setzwerk compiler 266 756 bytes (260.5 KiB) |
+| `dist/wasm/stapelwerk.wasm` | 209 893 bytes (limit 300 KiB); with the Setzwerk compiler 266 756 bytes (260.5 KiB); with the run goals 268 082 bytes (261.8 KiB) |
 | Setzwerk (2026-11-17) | `cargo test --workspace` 237 passed, 0 failed, 3 ignored; `check-levels --strict --mutate levels/` 35 levels good (chapter 8: 27 of 27 statement deletions caught, 7 of them by the compiler); Node tests 98 passed; browser tests 25 passed (3 new in `setzwerk.test.mjs`) |
 | Differential native vs. WebAssembly | 50 programs locally (`npm run check`), 300 per CI run |
 | Browser tests (`test/browser`) | headless Chrome over CDP: smoke, levels, keyboard-only play, debugger, five viewports, reduced motion, damaged storage, offline, sub-path, sandbox, XSS probes, share links |

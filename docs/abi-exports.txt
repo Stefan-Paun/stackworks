@@ -15,6 +15,7 @@ sess_assemble
 sess_reset
 sess_step
 sess_run
+sess_run_to
 sess_back
 sess_goto
 sess_back_to_change

@@ -7,7 +7,7 @@
 // current line into the Setzwerk source.
 import { el, mount, setText } from '../dom.js';
 import { icon } from '../icons.js';
-import { STATUS, STATUS_NAME, REG_NAMES, hex, signed } from '../machine.js';
+import { GOAL, STATUS, STATUS_NAME, REG_NAMES, hex, signed } from '../machine.js';
 import { diffBytes } from '../hexdump.js';
 import { renderMarkup } from '../markup.js';
 import { createEditor } from './editor.js';
@@ -118,6 +118,7 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     compileError: null,
     srcOfAsm: new Map(),
     asmOfSrc: new Map(),
+    caretInAsm: false,
   };
 
   // ------------------------------------------------------------ layout
@@ -141,6 +142,9 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
   }, icon(iconName), el('span', { class: 'btn-label' }, label), key ? el('kbd', { 'aria-hidden': 'true' }, key) : null);
   const runBtn = btn('runPause', 'run', t('dbg.run'), 'L');
   const stepBtn = btn('step', 'step', t('dbg.step'), 'S');
+  const overBtn = btn('stepOver', 'stepOver', t('dbg.over'), 'O', 'dbg-extra');
+  const outBtn = btn('stepOut', 'stepOut', t('dbg.out'), 'U', 'dbg-extra');
+  const toLineBtn = btn('runToLine', 'toLine', t('dbg.toLine'), 'G', 'dbg-extra');
   const backBtn = btn('back', 'back', t('dbg.back'), 'Z');
   const restartBtn = btn('restart', 'restart', t('dbg.restart'), 'R');
   const primary = el('button', {
@@ -160,7 +164,7 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     visibleTests.map((x) => el('option', { value: x.index }, x.name)));
   const toolbar = el('div', { class: 'dbg', role: 'toolbar', 'aria-label': t('dbg.label') },
     primary,
-    el('div', { class: 'dbg-group' }, restartBtn, backBtn, stepBtn, runBtn),
+    el('div', { class: 'dbg-group' }, restartBtn, backBtn, stepBtn, overBtn, outBtn, toLineBtn, runBtn),
     timeline,
     sandbox ? null : el('label', { class: 'test-pick' }, el('span', {}, t('dbg.testcase')), testSelect));
 
@@ -224,6 +228,11 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     palette: SETZ_PALETTE,
   }) : null;
   const input = srcEditor ?? editor;
+  // Setzwerk: "Run to line" takes the caret of the side that had the focus last.
+  if (srcEditor) {
+    editor.textarea.addEventListener('focus', () => { ui.caretInAsm = true; });
+    srcEditor.textarea.addEventListener('focus', () => { ui.caretInAsm = false; });
+  }
   const playerCode = () => input.value;
   const codePane = setzMode
     ? el('section', { class: 'pane pane-code pane-setz', 'aria-labelledby': 'h-code' },
@@ -548,25 +557,89 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     const st = session.state();
     if (st.status !== STATUS.PAUSED && st.status !== STATUS.BREAKPOINT) { app.announce(statusText()); return; }
     capture();
+    runFrames(() => {
+      const status = session.run(RUN_SLICE);
+      return { status, pending: status === STATUS.PAUSED };
+    }, stoppedText);
+  }
+
+  const stoppedText = () => t('live.stopped', { status: statusText(), line: ui.addrToLine.get(session.state().pc) ?? '?' });
+
+  // Runs `slice()` once per animation frame while it reports `pending` (only the time slice
+  // ended), then shows where the run stopped and announces `text(status)`.
+  function runFrames(slice, text) {
     ui.running = true;
     renderToolbar();
     const frame = () => {
-      const status = session.run(RUN_SLICE);
-      if (status === STATUS.PAUSED && ui.running) {
+      const { status, pending } = slice();
+      if (pending && ui.running) {
         ui.raf = requestAnimationFrame(frame);
         refresh(true);
         return;
       }
-      ui.running = false;
-      ui.raf = 0;
-      ui.runDiff = true;
-      diff();
-      if (status === STATUS.BREAKPOINT) tutorial('run');
-      noticeFromState();
-      refresh();
-      app.announce(t('live.stopped', { status: statusText(), line: ui.addrToLine.get(session.state().pc) ?? '?' }));
+      finishRun(status, text);
     };
     ui.raf = requestAnimationFrame(frame);
+  }
+
+  function finishRun(status, text) {
+    ui.running = false;
+    ui.raf = 0;
+    ui.runDiff = true;
+    diff();
+    if (status === STATUS.BREAKPOINT) tutorial('run');
+    noticeFromState();
+    refresh();
+    app.announce(text(status));
+  }
+
+  // Step over, step out, run to line: the core follows the goal across time slices
+  // (docs/ABI.md "Run goals"). The first slice names the goal and runs at once, so a goal that
+  // is only one step (step over on anything but a call) looks and sounds exactly like Step.
+  function runGoal(mode, arg, reachedText) {
+    stop();
+    const st = session.state();
+    if (st.status !== STATUS.PAUSED && st.status !== STATUS.BREAKPOINT) { app.announce(statusText()); return; }
+    capture();
+    const text = (status) => (status === STATUS.PAUSED ? reachedText(session.state()) : stoppedText());
+    const first = session.runTo(mode, arg, RUN_SLICE);
+    // Cannot happen while the line map matches the program; say so rather than nothing.
+    if (first.status === STATUS.ERROR) { refresh(); app.announce(statusText()); return; }
+    if (first.pending) {
+      runFrames(() => session.runTo(GOAL.CONTINUE, 0, RUN_SLICE), text);
+      refresh(true);
+    } else if (mode === GOAL.OVER && session.state().steps === st.steps + 1) {
+      diff();
+      noticeFromState();
+      refresh();
+      app.announce(describeStep(ui.prev.pc));
+    } else finishRun(first.status, text);
+  }
+
+  const lineOfPc = (st) => ui.addrToLine.get(st.pc) ?? '?';
+
+  function stepOver() {
+    if (!ensureAssembled()) return;
+    runGoal(GOAL.OVER, 0, (st) => t('live.over', { line: lineOfPc(st), step: st.steps }));
+  }
+
+  function stepOut() {
+    if (!ensureAssembled()) return;
+    runGoal(GOAL.OUT, 0, (st) => t('live.out', { line: lineOfPc(st), step: st.steps }));
+  }
+
+  // Runs to the caret line of the editor. In Setzwerk mode the caret of the source side means
+  // the first instruction compiled from that line; `shown` is the line number announced.
+  function runToLine() {
+    // A fresh compile rewrites the assembly side: its old caret means nothing then.
+    const fresh = ui.assembledSource === playerCode();
+    if (!ensureAssembled()) return;
+    const fromSrc = Boolean(srcEditor) && !(ui.caretInAsm && fresh);
+    const shown = (fromSrc ? srcEditor : editor).caretLine();
+    const line = fromSrc ? ui.asmOfSrc.get(shown) : shown;
+    const addr = line === undefined ? undefined : ui.lineToAddr.get(line);
+    if (addr === undefined) { app.announce(t('live.noInstr', { line: shown })); return; }
+    runGoal(GOAL.ADDRESS, addr, (st) => t('live.toLine', { line: shown, step: st.steps }));
   }
 
   function afterInput() {
@@ -703,6 +776,9 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     switch (action) {
       case 'assembleTest': assembleAndTest(); break;
       case 'step': step(); break;
+      case 'stepOver': stepOver(); break;
+      case 'stepOut': stepOut(); break;
+      case 'runToLine': runToLine(); break;
       case 'back': back(); break;
       case 'runPause': runPause(); break;
       case 'restart': restart(); break;
@@ -744,7 +820,7 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     runBtn.setAttribute('aria-pressed', ui.running ? 'true' : 'false');
     // After halt, a fault or an exhausted budget only Restart or Back lead on; Run says so by its look.
     runBtn.setAttribute('aria-disabled', ui.running || canGo || !assembled ? 'false' : 'true');
-    stepBtn.setAttribute('aria-disabled', canGo || !assembled ? 'false' : 'true');
+    for (const b of [stepBtn, overBtn, outBtn, toLineBtn]) b.setAttribute('aria-disabled', canGo || !assembled ? 'false' : 'true');
     backBtn.setAttribute('aria-disabled', assembled && st.steps > 0 ? 'false' : 'true');
     const horizon = Math.max(session.horizon?.() ?? st.steps, st.steps);
     slider.max = String(horizon);

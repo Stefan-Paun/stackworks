@@ -125,7 +125,7 @@ Spielercode ───┤
    Sitzung (Debugger, Zeitreise) · Testlauf (Tests, Kennzahlen)
                │
                ▼
-   WebAssembly (crates/wasm: C-ABI, 42 Funktionen, keine Importe, rund 205 KiB)
+   WebAssembly (crates/wasm: C-ABI, 43 Funktionen, keine Importe, rund 205 KiB)
                │
                ▼
    web/js/vm.js (das einzige Modul, das WebAssembly anfasst)
@@ -167,6 +167,9 @@ Alles lässt sich mit der Tastatur spielen. `?` zeigt diese Tabelle im Spiel:
 | Taste | Wirkung |
 |---|---|
 | `S` | einen Schritt ausführen |
+| `O` | über Aufruf: einen ganzen `call` als einen Schritt ausführen |
+| `U` | bis Rücksprung: laufen, bis die aktuelle Funktion zurückkehrt |
+| `G` | bis zur Zeile laufen, in der die Schreibmarke im Editor steht |
 | `Z` | einen Schritt zurück |
 | `L` | Lauf starten oder anhalten |
 | `R` | Testfall neu starten |

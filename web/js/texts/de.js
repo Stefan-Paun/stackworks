@@ -75,6 +75,9 @@ export default {
   'dbg.restart': 'Neustart',
   'dbg.back': 'Zurück',
   'dbg.step': 'Schritt',
+  'dbg.over': 'Über Aufruf',
+  'dbg.out': 'Bis Rücksprung',
+  'dbg.toLine': 'Bis Zeile',
   'dbg.run': 'Lauf',
   'dbg.pause': 'Pause',
   'dbg.timeline': 'Zeitleiste',
@@ -416,6 +419,7 @@ Wichtig: Weil Systemaufrufe nach r0 schreiben, ist ein Wert dort danach verloren
 
   'manual.debugger.title': 'Debugger',
   'manual.debugger.body': `- **Schritt** (S) führt genau einen Befehl aus.
+- **Über Aufruf** (O) führt einen ganzen \`call\` bis zu seiner Rückkehr als einen Schritt aus; **Bis Rücksprung** (U) läuft, bis die aktuelle Funktion zurückkehrt; **Bis Zeile** (G) läuft bis zu der Zeile, in der die Schreibmarke im Editor steht.
 - **Zurück** (Z) geht einen Schritt zurück, auch nach einem Fehler.
 - **Lauf** (L) läuft bis zum nächsten **Haltepunkt**, bis \`halt\` oder bis zu einem Fehler.
 - **Haltepunkte** setzt du per Klick in die Zeilenspalte oder mit B.
@@ -428,6 +432,9 @@ Was ein Schritt verändert hat, ist schraffiert und rot unterstrichen; der alte 
   'help.key': 'Taste',
   'help.action': 'Wirkung',
   'help.step': 'Einen Schritt ausführen',
+  'help.stepOver': 'Über Aufruf: einen ganzen call als einen Schritt ausführen',
+  'help.stepOut': 'Bis Rücksprung: laufen, bis die aktuelle Funktion zurückkehrt',
+  'help.runToLine': 'Bis zur Zeile laufen, in der die Schreibmarke im Editor steht',
   'help.back': 'Einen Schritt zurück',
   'help.runPause': 'Lauf starten oder anhalten',
   'help.restart': 'Neustart des Testfalls',
@@ -447,6 +454,9 @@ Was ein Schritt verändert hat, ist schraffiert und rot unterstrichen; der alte 
   'live.restart': 'Neustart.',
   'live.paused': 'Pausiert bei Schritt {step}.',
   'live.stopped': '{status}, Zeile {line}.',
+  'live.over': 'Aufruf fertig: Zeile {line}, Schritt {step}.',
+  'live.out': 'Funktion verlassen: Zeile {line}, Schritt {step}.',
+  'live.toLine': 'Zeile {line} erreicht bei Schritt {step}.',
   'live.asmErrors': '{count} Assemblerfehler.',
   'live.assembled': 'Assembliert.',
   'live.solved': 'Gelöst: {cycles} Zyklen, {size} Befehlswörter.',

@@ -74,6 +74,9 @@ export default {
   'dbg.restart': 'Restart',
   'dbg.back': 'Back',
   'dbg.step': 'Step',
+  'dbg.over': 'Step over',
+  'dbg.out': 'Step out',
+  'dbg.toLine': 'Run to line',
   'dbg.run': 'Run',
   'dbg.pause': 'Pause',
   'dbg.timeline': 'Timeline',
@@ -415,6 +418,7 @@ Important: since system calls write to r0, a value kept there is lost afterwards
 
   'manual.debugger.title': 'Debugger',
   'manual.debugger.body': `- **Step** (S) executes exactly one instruction.
+- **Step over** (O) runs a whole \`call\` up to its return as one step; **Step out** (U) runs until the current function returns; **Run to line** (G) runs to the line of the caret in the editor.
 - **Back** (Z) goes one step back, even after a fault.
 - **Run** (L) runs to the next **breakpoint**, to \`halt\` or to a fault.
 - Set **breakpoints** by clicking the line gutter or with B.
@@ -427,6 +431,9 @@ What a step changed is hatched and underlined in red; the old value stands struc
   'help.key': 'Key',
   'help.action': 'Action',
   'help.step': 'Execute one step',
+  'help.stepOver': 'Step over: run a whole call as one step',
+  'help.stepOut': 'Step out: run until the current function returns',
+  'help.runToLine': 'Run to the line of the caret in the editor',
   'help.back': 'One step back',
   'help.runPause': 'Start or pause a run',
   'help.restart': 'Restart the test case',
@@ -446,6 +453,9 @@ What a step changed is hatched and underlined in red; the old value stands struc
   'live.restart': 'Restarted.',
   'live.paused': 'Paused at step {step}.',
   'live.stopped': '{status}, line {line}.',
+  'live.over': 'Call finished: line {line}, step {step}.',
+  'live.out': 'Function left: line {line}, step {step}.',
+  'live.toLine': 'Line {line} reached at step {step}.',
   'live.asmErrors': '{count} assembler errors.',
   'live.assembled': 'Assembled.',
   'live.solved': 'Solved: {cycles} cycles, {size} instruction words.',
