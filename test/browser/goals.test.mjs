@@ -114,8 +114,9 @@ test('buttons; a long call runs across frames, can be paused and stops at a brea
   const app = await openApp(ctx, '/stapelwerk/en/#/sandbox');
   const state = () => app.evaluate(WS_STATE);
   try {
-    // About 3.6 million cycles inside the call: dozens of time slices.
-    await app.setCode('        li r0, 900000\n        call spin\n        halt\nspin:   sub r0, 1\n        cmp r0, 0\n        jnz spin\n        ret\n');
+    // About 7.2 million cycles inside the call (the sandbox budget is 10 million): some 140
+    // time slices, so there is plenty of time to pause in the middle.
+    await app.setCode('        li r0, 2400000\n        call spin\n        halt\nspin:   sub r0, 1\n        cmp r0, 0\n        jnz spin\n        ret\n');
     await app.click('.dbg-primary');
     await app.until(`/Assembled/.test((${WS_STATE}).notice)`, 'assembled');
     for (const action of ['stepOver', 'stepOut', 'runToLine']) {
@@ -133,15 +134,15 @@ test('buttons; a long call runs across frames, can be paused and stops at a brea
     await app.click('[data-action="runPause"]');
     await app.until(`!(${WS_STATE}).running && (${WS_STATE}).kind === 'paused'`, 'paused');
     const mid = (await state()).steps;
-    assert.ok(mid > 2 && mid < 2700000, `paused inside the call at step ${mid}`);
+    assert.ok(mid > 2 && mid < 7200000, `paused inside the call at step ${mid}`);
     await app.click('[data-action="stepOver"]');
     await app.until(`(${WS_STATE}).steps === ${mid + 1}`, 'one step');
     assert.equal((await state()).running, false);
     // Step out finishes the call across many frames.
     await app.click('[data-action="stepOut"]');
     await app.until(`!(${WS_STATE}).running && (${WS_STATE}).line === 3`, 'behind the call', 30000);
-    await app.until(`/Function left: line 3, step 2700004/.test(${LIVE})`, 'announced');
-    assert.equal((await state()).steps, 2 + 1 + 3 * 900000 + 1);
+    await app.until(`/Function left: line 3, step 7200004/.test(${LIVE})`, 'announced');
+    assert.equal((await state()).steps, 2 + 1 + 3 * 2400000 + 1);
 
     // A breakpoint inside the function stops "over" and says so.
     await app.click('[data-action="restart"]');

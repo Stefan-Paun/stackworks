@@ -478,6 +478,10 @@ impl Session {
         let Some(program) = &self.program else {
             return Ok(done(Status::NotAssembled));
         };
+        if mode != GoalMode::Continue {
+            // A new command replaces the pending goal, even if its address is refused.
+            self.goal = None;
+        }
         let addr = match mode {
             GoalMode::Address if program.line_of(arg).is_none() => {
                 return Err(SessionError::BadArg);
@@ -772,10 +776,10 @@ impl Session {
                     Status::Paused | Status::Breakpoint | Status::BudgetExceeded
                 )
             {
-                // Arrived at the address of the goal (a budget that ends here is reported by the
-                // next call, as for a step limit).
+                // Stopped at the address of the goal (a budget that ends here is reported by the
+                // next call, as for a step limit). Whether the goal is reached is decided below,
+                // after the edits of this step: one of them may move `pc`.
                 st.status = Status::Paused;
-                reached = true;
             } else if limit_reached
                 && matches!(st.status, Status::Breakpoint | Status::BudgetExceeded)
             {
@@ -785,6 +789,8 @@ impl Session {
             }
             if st.steps != steps {
                 self.arrive();
+                let st = &self.machine.state;
+                reached |= stop_at == Some(st.pc) && st.status == Status::Paused;
             }
             let status = self.machine.state.status;
             if reached {

@@ -561,3 +561,54 @@ fn a_new_goal_replaces_the_pending_one_and_continue_resumes_it() {
     assert_eq!((r.status, r.pending), (Status::Paused, false));
     assert_eq!(s.state().pc, back2);
 }
+
+#[test]
+fn address_goal_sees_the_pc_after_a_replayed_edit() {
+    let src = "\
+main:   mov r0, 1
+        mov r1, 2
+mid:    mov r2, 3
+        halt
+tgt:    mov r3, 4
+        halt
+";
+    // At step 2 an edit moves pc from `mid` to `tgt`; it is replayed when running from step 0.
+    let edited = || {
+        let mut s = session_with(src, SessionConfig::default());
+        s.step(2);
+        let tgt = addr(&s, "tgt");
+        s.set_reg(REG_PC, tgt).expect("paused");
+        s.goto(0);
+        s
+    };
+    // The edited pc is the goal: reached at step 2, like a breakpoint there.
+    let mut s = edited();
+    let tgt = addr(&s, "tgt");
+    reach(&mut s, GoalMode::Address, tgt);
+    assert_eq!((s.steps(), s.state().pc), (2, tgt));
+    // The address the edit jumps away from is never reached.
+    let mut s = edited();
+    let mid = addr(&s, "mid");
+    let r = go(&mut s, GoalMode::Address, mid);
+    assert_eq!(r.status, Status::Halted);
+    assert_eq!(s.state().reg(Reg::R2), 0);
+    // Same in single-cycle slices.
+    let mut s = edited();
+    let (r, _) = sliced(&mut s, GoalMode::Address, tgt, 1);
+    assert_eq!(
+        (r.status, s.steps(), s.state().pc),
+        (Status::Paused, 2, tgt)
+    );
+}
+
+#[test]
+fn a_refused_address_still_drops_the_pending_goal() {
+    let mut s = session();
+    to(&mut s, "call1");
+    assert!(s.run_to(GoalMode::Over, 0, 1).expect("valid").pending);
+    assert_eq!(
+        s.run_to(GoalMode::Address, 2, BIG),
+        Err(SessionError::BadArg)
+    );
+    assert!(!s.goal_pending());
+}

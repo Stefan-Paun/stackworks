@@ -30,7 +30,7 @@ browser view and chapter 8 with five Setzwerk levels. What is still open is list
 | `npm run test:browser` | 22 passed |
 | `check-levels --strict --mutate levels/` | 35 levels good; 550 of 550 assembly deletions caught plus 27 of 27 Setzwerk statement deletions in chapter 8 (7 of them only because the program no longer compiles), 12 lines skipped with `; mutate:skip` |
 | Second solutions (`tests/solutions/`) | 28 solutions written from the task text and hints only, without the reference; all pass their levels (`crates/cli/tests/alt_solutions.rs`). Not included: the tutorial 0.1 and the sample level 2.2 |
-| `dist/wasm/stapelwerk.wasm` | 209 893 bytes (limit 300 KiB); with the Setzwerk compiler 266 756 bytes (260.5 KiB) |
+| `dist/wasm/stapelwerk.wasm` | 209 893 bytes (limit 300 KiB); with the Setzwerk compiler 266 756 bytes (260.5 KiB); with the run goals 268 082 bytes (261.8 KiB) |
 | Setzwerk (2026-11-17) | `cargo test --workspace` 237 passed, 0 failed, 3 ignored; `check-levels --strict --mutate levels/` 35 levels good (chapter 8: 27 of 27 statement deletions caught, 7 of them by the compiler); Node tests 98 passed; browser tests 25 passed (3 new in `setzwerk.test.mjs`) |
 | Differential native vs. WebAssembly | 50 programs locally (`npm run check`), 300 per CI run |
 | Browser tests (`test/browser`) | headless Chrome over CDP: smoke, levels, keyboard-only play, debugger, five viewports, reduced motion, damaged storage, offline, sub-path, sandbox, XSS probes, share links |

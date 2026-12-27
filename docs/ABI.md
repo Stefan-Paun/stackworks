@@ -326,9 +326,12 @@ first instruction of the call).
     inside the called function is a single step, "out" finishes that function).
   `StateView.status` holds the plain status code without the flag.
 - **Dropping a pending goal.** Modes 1–3 always start a new goal from the current state and
-  replace a pending one, so the caller names the goal once and then repeats mode 0.
+  replace a pending one (a refused address drops it as well), so the caller names the goal once
+  and then repeats mode 0.
   `sess_assemble`, `sess_reset`, `sess_step`, `sess_run`, `sess_back`, `sess_goto`,
   `sess_back_to_change` and `sess_set_reg` drop it; breakpoint and input calls do not.
+- A goal that stops for waiting input is dropped like after any other stop; when the input has
+  arrived the caller issues a new command.
 - If the goal and something else coincide at the same instruction boundary, the goal wins: a
   breakpoint on the instruction where the goal is reached reports `0` (the next run starts on it
   and passes it, as after `sess_step`), and a budget that ends exactly there is reported by the

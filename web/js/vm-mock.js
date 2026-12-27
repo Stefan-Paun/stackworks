@@ -941,9 +941,10 @@ export class Session {
       return name === 'call' || name === 'callr' ? 1 : name === 'ret' ? -1 : 0;
     };
     if (![GOAL.CONTINUE, GOAL.OVER, GOAL.OUT, GOAL.ADDRESS].includes(mode)) return { status: STATUS.ERROR, pending: false };
-    if (mode === GOAL.ADDRESS && !m.program.instrs.has(arg)) return { status: STATUS.ERROR, pending: false };
-    let goal = mode === GOAL.CONTINUE ? this.goal : null;
+    const goal0 = mode === GOAL.CONTINUE ? this.goal : null;
     this.goal = null;
+    if (mode === GOAL.ADDRESS && !m.program.instrs.has(arg)) return { status: STATUS.ERROR, pending: false };
+    let goal = goal0;
     if (!goal) {
       if (mode === GOAL.OVER && !(this.canRun() && delta() === 1)) return { status: this.step(1), pending: false };
       goal = { mode, target: mode === GOAL.ADDRESS ? arg : 0, depth: mode === GOAL.OVER ? -1 : 0 };

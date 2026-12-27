@@ -603,11 +603,12 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     capture();
     const text = (status) => (status === STATUS.PAUSED ? reachedText(session.state()) : stoppedText());
     const first = session.runTo(mode, arg, RUN_SLICE);
-    if (first.status === STATUS.ERROR) { refresh(); return; }
+    // Cannot happen while the line map matches the program; say so rather than nothing.
+    if (first.status === STATUS.ERROR) { refresh(); app.announce(statusText()); return; }
     if (first.pending) {
       runFrames(() => session.runTo(GOAL.CONTINUE, 0, RUN_SLICE), text);
       refresh(true);
-    } else if (session.state().steps === st.steps + 1) {
+    } else if (mode === GOAL.OVER && session.state().steps === st.steps + 1) {
       diff();
       noticeFromState();
       refresh();
@@ -630,8 +631,10 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
   // Runs to the caret line of the editor. In Setzwerk mode the caret of the source side means
   // the first instruction compiled from that line; `shown` is the line number announced.
   function runToLine() {
+    // A fresh compile rewrites the assembly side: its old caret means nothing then.
+    const fresh = ui.assembledSource === playerCode();
     if (!ensureAssembled()) return;
-    const fromSrc = Boolean(srcEditor) && !ui.caretInAsm;
+    const fromSrc = Boolean(srcEditor) && !(ui.caretInAsm && fresh);
     const shown = (fromSrc ? srcEditor : editor).caretLine();
     const line = fromSrc ? ui.asmOfSrc.get(shown) : shown;
     const addr = line === undefined ? undefined : ui.lineToAddr.get(line);
