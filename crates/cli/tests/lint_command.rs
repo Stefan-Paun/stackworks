@@ -43,7 +43,7 @@ fn every_warning_has_a_text() {
     assert_eq!(
         err,
         "a.s:6:1: 'f' overwrites r5 here without saving it on the stack first [lint.callee_saved]\n\
-         a.s:7:1: a path leaves 'f' here with 4 bytes on the stack instead of 0 (push and pop do not match) [lint.stack_at_ret]\n\
+         a.s:7:1: a path leaves 'f' here with a stack height of 4 bytes instead of 0 (push and pop do not match) [lint.stack_at_ret]\n\
          a.s:8:1: the code runs on past its end here: ret, jmp or halt is missing (next comes 'h') [lint.falls_through]\n\
          stapelwerk: 3 warning(s) in 'a.s'\n"
     );

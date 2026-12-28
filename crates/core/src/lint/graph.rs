@@ -25,8 +25,9 @@ pub struct Graph {
     files: Vec<Option<u8>>,
     /// `true` where a basic block starts.
     leader: Vec<bool>,
-    /// Addresses of all code labels.
+    /// Addresses of all code labels, and of those that have a global one.
     labels: BTreeSet<u32>,
+    global_labels: BTreeSet<u32>,
     trap: Option<usize>,
     /// `true` if the player's `.text` contains `nop` words from `.align`.
     player_padding: bool,
@@ -47,12 +48,15 @@ impl Graph {
             .zip(&files)
             .map(|(&w, file)| file.and_then(|_| decode(w).ok()))
             .collect();
-        let labels: BTreeSet<u32> = program
-            .symbols
-            .iter()
-            .filter(|s| s.kind == SymbolKind::Code)
-            .filter_map(|s| u32::try_from(s.value).ok())
-            .collect();
+        let code_labels = |global_only: bool| -> BTreeSet<u32> {
+            program
+                .symbols
+                .iter()
+                .filter(|s| s.kind == SymbolKind::Code && !(global_only && s.is_local()))
+                .filter_map(|s| u32::try_from(s.value).ok())
+                .collect()
+        };
+        let labels = code_labels(false);
         let mut leader = vec![false; n];
         let mut mark = |i: i64| {
             if let Some(slot) = usize::try_from(i).ok().and_then(|i| leader.get_mut(i)) {
@@ -82,6 +86,7 @@ impl Graph {
             files,
             leader,
             labels,
+            global_labels: code_labels(true),
             trap: index(program.trap_addr).filter(|&t| t < n),
             player_padding: player_words > program.size as usize,
         }
@@ -117,6 +122,11 @@ impl Graph {
     /// `true` if a code label has this address.
     pub fn is_label(&self, addr: u32) -> bool {
         self.labels.contains(&addr)
+    }
+
+    /// `true` if the instruction at `i` has only local labels (`.name`).
+    pub fn is_local(&self, i: usize) -> bool {
+        self.is_label(self.addr(i)) && !self.global_labels.contains(&self.addr(i))
     }
 
     /// Target of a jump or call at `i` with a distance of `off` words.

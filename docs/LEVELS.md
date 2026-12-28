@@ -244,19 +244,21 @@ the next function or past the end of the program (keys `lint.*` in [ERRORS.md](E
 
 - Warnings go to stderr in the format of the assembler's diagnostics, with a count at the end. Exit
   code 0 without warnings (`ok: no warnings` on stdout); 1 with warnings, or if the program cannot be
-  checked (not readable, does not assemble, lacks a function the level calls); 2 for usage errors,
+  checked (not readable, does not assemble, lacks a function the level calls, or has too many paths to follow); 2 for usage errors,
   including a Setzwerk file (`.sz`): compile it first.
 - Functions are the targets of `call LABEL` on reachable paths and, with `--level`, the `call` labels
   of the tests. The code from the program start is the main program and has no calling convention to
   keep, unless it is itself such a function.
 - A warning is meant to be right, so the checks stay silent when something cannot be proven: where
-  paths meet with different stack heights, and in functions with `jmp rs`, `call rs` or a `ret` to a
-  computed address. While the program contains such a jump, or a `ret` that does not provably take
-  its return address, unreachable code is not reported either. No warnings therefore does not mean
-  no mistakes.
-- Two simplifications: every conditional jump counts as possible in both directions unless the flags
-  tested on the way there exclude one (register values are not considered), and a store through an
-  unknown pointer is assumed not to hit a saved register or return address on the stack.
+  paths meet with different stack heights, behind a call that may never return, and in functions with
+  `jmp rs`, `call rs` or a `ret` to an address that was computed or loaded from memory. While the
+  program contains such a jump, or a `ret` that does not provably take its return address,
+  unreachable code is not reported either. No warnings therefore does not mean no mistakes.
+- What the checks assume: a conditional jump can go both ways unless the flags are known or were
+  already tested; a store through an unknown pointer does not hit a saved register or return address
+  on the stack; an argument or function result that is pushed is not a jump target for `ret`.
+- By the calling convention a function that deliberately runs into the next one (two entry points)
+  and one that keeps `r4` anywhere but on the stack are reported too, even if they work.
 
 ## Sample level
 

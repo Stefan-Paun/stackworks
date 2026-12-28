@@ -5,14 +5,14 @@ use crate::levels_cmds::section_first_line;
 use crate::program_cmds::{LibraryName, print_diag_lines, print_diags, read_text};
 use stapelwerk_core::asm::{MnemonicFilter, assemble};
 use stapelwerk_core::level::parse;
-use stapelwerk_core::lint::lint;
+use stapelwerk_core::lint::{TooComplex, lint};
 use stapelwerk_core::program::SymbolKind;
 use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::Path;
 
 /// Exit code 0: no warnings; 1: warnings, or the program could not be checked (not readable, does
-/// not assemble, lacks a function the level calls); 2: usage error.
+/// not assemble, lacks a function the level calls, is too complex); 2: usage error.
 pub fn cmd_lint(p: &Parsed, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let path = &p.positional[0];
     let is_setz = |s: &str| {
@@ -92,7 +92,16 @@ pub fn cmd_lint(p: &Parsed, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
         }
     }
     let entries: Vec<&str> = calls.iter().map(String::as_str).collect();
-    let warnings = lint(&program, &entries);
+    let warnings = match lint(&program, &entries) {
+        Ok(w) => w,
+        Err(TooComplex) => {
+            let _ = writeln!(
+                err,
+                "stapelwerk: '{path}' was not checked: too many paths and stack words to follow"
+            );
+            return 1;
+        }
+    };
     print_diag_lines(path, lib_name.as_ref(), &warnings, err);
     if !warnings.is_empty() {
         let _ = writeln!(err, "stapelwerk: {} warning(s) in '{path}'", warnings.len());

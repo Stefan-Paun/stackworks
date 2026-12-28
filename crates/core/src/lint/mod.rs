@@ -6,14 +6,17 @@
 //!
 //! **Certainty first.** Whatever cannot be proven is unknown, and unknown means silence:
 //!
-//! - every conditional jump may go both ways, unless the flags already tested on this path exclude it;
+//! - every conditional jump may go both ways, unless the flags are known on this path or already
+//!   tested so that one way is excluded;
 //! - where two paths meet with different values (for example stack heights), the value is unknown;
 //! - a function that contains `jmp rs`, `call rs` or a `ret` to a computed address gets no
 //!   `lint.stack_at_ret`, `lint.callee_saved` or `lint.falls_through`;
 //! - `lint.unreachable` is off for the whole program as long as it contains such a jump or a `ret`
 //!   that does not provably take its return address, because these may lead anywhere;
-//! - the only assumption about pointers: a store through an unknown address does not hit a saved
-//!   register or a return address on the stack.
+//! - behind a call of a function that may never return, nothing is reported;
+//! - two assumptions remain: a store through an unknown address does not hit a saved register or a
+//!   return address on the stack, and a pushed argument or function result is not the address of an
+//!   instruction that a later `ret` is meant to jump to (a word loaded from memory may be one).
 
 mod flow;
 mod graph;
@@ -25,12 +28,18 @@ use flow::{Analysis, Finding, Kind};
 use graph::Graph;
 use std::collections::BTreeSet;
 
+/// The program was not checked because following all its paths takes too long.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TooComplex;
+
 /// Checks `program` and returns the warnings in address order (player first, then library).
 ///
 /// `entries` are labels that are called from outside, like the `call` label of a level's tests;
 /// names that are not code labels are ignored. Lines come from the line map, which has no columns:
 /// `col` is always 1 and `len` 0.
-pub fn lint(program: &Program, entries: &[&str]) -> Vec<Diagnostic> {
+///
+/// The work is limited: a program built to be slow ends in [`TooComplex`], never in "no warnings".
+pub fn lint(program: &Program, entries: &[&str]) -> Result<Vec<Diagnostic>, TooComplex> {
     let graph = Graph::new(program);
     let entries: BTreeSet<usize> = entries
         .iter()
@@ -39,15 +48,15 @@ pub fn lint(program: &Program, entries: &[&str]) -> Vec<Diagnostic> {
         .filter_map(|s| u32::try_from(s.value).ok())
         .filter_map(|addr| graph.index_of(addr))
         .collect();
-    let analysis = Analysis::run(&graph, &entries);
+    let analysis = Analysis::run(&graph, &entries).ok_or(TooComplex)?;
     let mut findings = analysis.findings();
     if !analysis.jumps_anywhere() {
         findings.extend(unreachable(&graph, &analysis.reached()));
     }
-    findings
+    Ok(findings
         .into_iter()
         .filter_map(|f| to_diagnostic(program, &graph, &f))
-        .collect()
+        .collect())
 }
 
 /// One finding per connected run of player instructions that no path reaches. Unused library

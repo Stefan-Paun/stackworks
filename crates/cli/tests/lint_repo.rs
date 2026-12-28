@@ -45,7 +45,7 @@ fn lint_in_level(level: &Level, program: &Program) -> Vec<Diagnostic> {
         .iter()
         .filter_map(|t| t.call.as_deref())
         .collect();
-    lint(program, &calls)
+    lint(program, &calls).unwrap()
 }
 
 fn report(problems: &mut Vec<String>, name: &str, warnings: &[Diagnostic]) {
@@ -94,7 +94,7 @@ fn second_solutions_have_no_warnings() {
 fn compiled(src: &str, name: &str) -> Vec<Diagnostic> {
     let asm = stapelwerk_setz::compile(src, name).expect("program compiles");
     let program = assemble(&asm, None, &MnemonicFilter::All).expect("output assembles");
-    let mut warnings = lint(&program, &[]);
+    let mut warnings = lint(&program, &[]).unwrap();
     warnings.retain(|w| w.key != "lint.unreachable");
     warnings
 }
@@ -140,7 +140,7 @@ fn a_removed_pop_is_noticed() {
             let program = assemble(&broken.join("\n"), None, &MnemonicFilter::All).unwrap();
             removed += 1;
             let hit = |w: &Diagnostic| w.key == "lint.stack_at_ret" && w.line as usize > i;
-            noticed += u32::from(lint(&program, &[]).iter().any(hit));
+            noticed += u32::from(lint(&program, &[]).unwrap().iter().any(hit));
         }
     }
     assert!(removed >= 30, "{removed}");
@@ -168,7 +168,7 @@ fn start_code_of_level_5_3_is_reported() {
     let first = lines.next().unwrap();
     assert!(
         first.contains(&format!(
-            "lint-5-3.s:{ret}:1: a path leaves 'max3' here with 4 bytes"
+            "lint-5-3.s:{ret}:1: a path leaves 'max3' here with a stack height of 4 bytes"
         )),
         "{err}"
     );

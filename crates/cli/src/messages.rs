@@ -197,7 +197,7 @@ const TEMPLATES: &[(&str, &str)] = &[
     // Static checks.
     (
         "lint.stack_at_ret",
-        "a path leaves '{function}' here with {height} bytes on the stack instead of 0 (push and pop do not match)",
+        "a path leaves '{function}' here with a stack height of {height} bytes instead of 0 (push and pop do not match)",
     ),
     (
         "lint.callee_saved",

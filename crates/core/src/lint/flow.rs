@@ -35,6 +35,8 @@ pub enum Kind {
 struct Summary {
     /// Some path may return.
     returns: bool,
+    /// Some path provably returns. Without this nothing behind a call is reported.
+    certain: bool,
     /// Every return to the caller leaves `sp` as it was.
     keeps_sp: bool,
     /// Every path that ends in a `ret` provably returns with height 0.
@@ -46,6 +48,7 @@ struct Summary {
 impl Summary {
     const BEST: Summary = Summary {
         returns: false,
+        certain: false,
         keeps_sp: true,
         balanced: true,
         keeps: RegSet::MAX,
@@ -53,6 +56,7 @@ impl Summary {
     /// Nothing is known.
     const WORST: Summary = Summary {
         returns: true,
+        certain: false,
         keeps_sp: false,
         balanced: false,
         keeps: 0,
@@ -60,12 +64,14 @@ impl Summary {
     /// The effect of a plain `ret`, seen as a jump into a function that returns at once.
     const RET: Summary = Summary {
         returns: true,
+        certain: true,
         ..Summary::BEST
     };
 
     fn merge(self, o: Summary) -> Summary {
         Summary {
             returns: self.returns || o.returns,
+            certain: self.certain || o.certain,
             keeps_sp: self.keeps_sp && o.keeps_sp,
             balanced: self.balanced && o.balanced,
             keeps: self.keeps & o.keeps,
@@ -98,18 +104,25 @@ struct Outcome {
     jumps_anywhere: bool,
 }
 
+/// Limit for the work of one analysis (instructions and stack words looked at). Ordinary programs
+/// of full size need far less; it stops programs built to be slow within a few seconds.
+const MAX_WORK: usize = 20_000_000;
+
 /// The analysis of a whole program.
 pub struct Analysis<'a> {
     graph: &'a Graph,
+    work: usize,
     functions: BTreeMap<usize, Summary>,
     /// By entry; contains 0 for the main program if no function starts there.
     outcomes: BTreeMap<usize, Outcome>,
 }
 
 impl<'a> Analysis<'a> {
-    pub fn run(graph: &'a Graph, entries: &BTreeSet<usize>) -> Analysis<'a> {
+    /// `None` if the program needs more than [`MAX_WORK`].
+    pub fn run(graph: &'a Graph, entries: &BTreeSet<usize>) -> Option<Analysis<'a>> {
         let mut a = Analysis {
             graph,
+            work: 0,
             functions: BTreeMap::new(),
             outcomes: BTreeMap::new(),
         };
@@ -122,7 +135,8 @@ impl<'a> Analysis<'a> {
             queue.insert(e);
         }
         while let Some(entry) = queue.pop_first() {
-            let outcome = a.follow(entry);
+            let (outcome, work) = a.follow(entry)?;
+            a.work = work;
             for &f in &outcome.uses {
                 if a.functions.contains_key(&f) {
                     continue;
@@ -149,7 +163,7 @@ impl<'a> Analysis<'a> {
             }
             a.outcomes.insert(entry, outcome);
         }
-        a
+        Some(a)
     }
 
     pub fn findings(&self) -> BTreeSet<Finding> {
@@ -181,7 +195,9 @@ impl<'a> Analysis<'a> {
     }
 
     /// Follows all paths from `entry` until nothing new is learned, then collects the results.
-    fn follow(&self, entry: usize) -> Outcome {
+    /// Also returns the work done so far; `None` if it is too much.
+    fn follow(&self, entry: usize) -> Option<(Outcome, usize)> {
+        let mut work = self.work;
         let called = self.functions.contains_key(&entry);
         let mut walk = Walk {
             analysis: self,
@@ -196,6 +212,7 @@ impl<'a> Analysis<'a> {
                 continue;
             };
             for (next, state) in walk.block(block, state) {
+                work += (next.saturating_sub(block)).min(64) + 16 + state.depth();
                 let changed = match states.get_mut(&next) {
                     Some(old) => old.join(&state),
                     None => {
@@ -207,6 +224,9 @@ impl<'a> Analysis<'a> {
                     queue.insert(next);
                 }
             }
+            if work > MAX_WORK {
+                return None;
+            }
         }
         // Only the final states count: earlier ones knew too much.
         walk.out = Outcome::new();
@@ -217,9 +237,12 @@ impl<'a> Analysis<'a> {
         out.blocks = states.into_keys().collect();
         if out.computed {
             out.findings.clear();
-            out.summary = Summary::WORST;
+            out.summary = Summary {
+                certain: out.summary.certain,
+                ..Summary::WORST
+            };
         }
-        out
+        Some((out, work))
     }
 }
 
@@ -291,16 +314,16 @@ impl Walk<'_> {
                     return edges;
                 }
                 Instr::Call { off } => {
-                    let summary = self.call(i, graph.target(i, off));
+                    let summary = self.call(i, graph.target(i, off), &state);
                     if summary.returns {
-                        state.after_call(summary.kept_by_call());
+                        state.after_call(summary.kept_by_call(), summary.certain);
                         self.run_on(i, state, &mut edges);
                     }
                     return edges;
                 }
                 Instr::CallReg { .. } => {
                     self.computed_jump();
-                    state.after_call(Summary::WORST.kept_by_call());
+                    state.after_call(Summary::WORST.kept_by_call(), false);
                     self.run_on(i, state, &mut edges);
                     return edges;
                 }
@@ -319,8 +342,10 @@ impl Walk<'_> {
         self.out.jumps_anywhere = true;
     }
 
-    fn found(&mut self, at: usize, kind: Kind) {
-        self.out.findings.insert(Finding { at, kind });
+    fn found(&mut self, at: usize, state: &State, kind: Kind) {
+        if state.is_certain() {
+            self.out.findings.insert(Finding { at, kind });
+        }
     }
 
     /// `true` if `i` is the entry of another function.
@@ -335,11 +360,11 @@ impl Walk<'_> {
         known.copied().unwrap_or(Summary::BEST)
     }
 
-    fn call(&mut self, at: usize, target: Place) -> Summary {
+    fn call(&mut self, at: usize, target: Place, state: &State) -> Summary {
         match target {
             Place::Code(f) => self.use_function(f),
             Place::End => {
-                self.found(at, Kind::FallsThrough { next: None });
+                self.found(at, state, Kind::FallsThrough { next: None });
                 Summary::WORST
             }
             // Both stop the machine.
@@ -356,16 +381,17 @@ impl Walk<'_> {
                 }
             }
             Place::Code(next) => edges.push((next, state)),
-            Place::End => self.past_the_end(at),
+            Place::End => self.past_the_end(at, &state),
             Place::Trap | Place::Fault => {}
         }
     }
 
     /// The missing `ret` or `halt` is the finding; do not call the code behind a call of this
     /// function unreachable as well.
-    fn past_the_end(&mut self, at: usize) {
-        self.found(at, Kind::FallsThrough { next: None });
+    fn past_the_end(&mut self, at: usize, state: &State) {
+        self.found(at, state, Kind::FallsThrough { next: None });
         self.out.summary.returns = true;
+        self.out.summary.certain |= state.is_certain();
     }
 
     /// Execution continues with the instruction after `at` without a jump.
@@ -373,10 +399,21 @@ impl Walk<'_> {
         let graph = self.analysis.graph;
         match graph.after(at) {
             Place::Code(f) if self.is_other_function(f) => {
-                let next = Some(f);
-                self.found(graph.before_padding(at), Kind::FallsThrough { next });
-                // The missing `ret` is the finding; do not blame its consequences as well.
                 let summary = self.use_function(f);
+                // `.step` called by its own function: running into it is an ordinary loop entry.
+                if self.called && graph.is_local(f) {
+                    if summary.returns {
+                        self.leave(at, &state, summary);
+                    }
+                    return;
+                }
+                let next = Some(f);
+                self.found(
+                    graph.before_padding(at),
+                    &state,
+                    Kind::FallsThrough { next },
+                );
+                // The missing `ret` is the finding; do not blame its consequences as well.
                 if summary.returns {
                     let findings = self.out.findings.clone();
                     self.leave(at, &state, summary);
@@ -384,7 +421,7 @@ impl Walk<'_> {
                 }
             }
             Place::Code(next) => edges.push((next, state)),
-            Place::End => self.past_the_end(graph.before_padding(at)),
+            Place::End => self.past_the_end(graph.before_padding(at), &state),
             Place::Trap | Place::Fault => {}
         }
     }
@@ -407,7 +444,12 @@ impl Walk<'_> {
             Some(0) => return self.computed_jump(),
             Some(off) => {
                 let top = state.slot(off);
-                if matches!(top, Value::Const(c) if self.analysis.graph.is_label(c)) {
+                // A number that only looks like an address is more likely a forgotten `pop`.
+                let is_target = match top {
+                    Value::Const(c) => self.analysis.graph.is_label(c),
+                    v => v.may_be_code(),
+                };
+                if is_target {
                     return self.computed_jump();
                 }
                 // Whatever `ret` takes instead could be the address of any instruction.
@@ -415,7 +457,10 @@ impl Walk<'_> {
                 // `ret` takes something else for the return address and does not come back to the
                 // caller, unless the function has moved the return address itself.
                 if top != Value::Return && !state.return_moved() && via.balanced {
-                    seen = Summary::RET;
+                    seen = Summary {
+                        certain: seen.certain,
+                        ..Summary::RET
+                    };
                 } else {
                     seen.keeps_sp = false;
                 }
@@ -423,6 +468,7 @@ impl Walk<'_> {
                 if via.balanced {
                     self.found(
                         at,
+                        state,
                         Kind::StackAtRet {
                             function: self.entry,
                             height: off.wrapping_neg(),
@@ -432,6 +478,7 @@ impl Walk<'_> {
             }
             None => {
                 out.jumps_anywhere = true;
+                seen.certain = false;
                 seen.keeps_sp = false;
                 seen.balanced = false;
             }
@@ -441,6 +488,7 @@ impl Walk<'_> {
             for (reg, write) in state.clobbered() {
                 self.found(
                     write,
+                    state,
                     Kind::CalleeSaved {
                         function: self.entry,
                         reg,

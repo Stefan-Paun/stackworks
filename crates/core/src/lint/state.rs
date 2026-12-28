@@ -1,6 +1,8 @@
 //! What is known about registers, stack and flags at one point of a function.
 
-use crate::isa::{AluOp, Cond, FlagEffect, Instr, Mem, Reg};
+use crate::consts::{DATA_START, TEXT_START};
+use crate::cpu::alu;
+use crate::isa::{AluOp, Cond, FLAG_MASK, FlagEffect, Instr, Mem, Reg};
 use std::collections::BTreeMap;
 
 /// A value as far as it can be proven.
@@ -15,6 +17,9 @@ pub enum Value {
     Const(u32),
     /// The return address of the function.
     Return,
+    /// Not known, and possibly the address of an instruction: loaded from memory outside the
+    /// stack, or computed from something that could be one.
+    Address,
     Unknown,
 }
 
@@ -26,13 +31,38 @@ impl Value {
                 off: off.wrapping_add(d),
             },
             Value::Const(c) => Value::Const(c.wrapping_add_signed(d)),
-            other if d == 0 => other,
+            Value::Address => Value::Address,
             _ => Value::Unknown,
         }
     }
 
+    /// `true` if the value may be meant as the address of an instruction.
+    pub fn may_be_code(self) -> bool {
+        let in_text = |c: u32| (TEXT_START..DATA_START).contains(&c) && c % 4 == 0;
+        match self {
+            Value::Address => true,
+            Value::Const(c) => in_text(c),
+            // An index added to a label.
+            Value::Entry { reg, off } => reg != Reg::Sp && in_text(off as u32),
+            _ => false,
+        }
+    }
+
+    /// What is left of two values that differ or were combined.
+    fn blur(self, other: Value) -> Value {
+        if self.may_be_code() || other.may_be_code() {
+            Value::Address
+        } else {
+            Value::Unknown
+        }
+    }
+
     fn join(self, other: Value) -> Value {
-        if self == other { self } else { Value::Unknown }
+        if self == other {
+            self
+        } else {
+            self.blur(other)
+        }
     }
 }
 
@@ -63,6 +93,8 @@ pub struct State {
     flags: FlagSet,
     /// The return address was loaded into a register, so the function may return in its own way.
     return_moved: bool,
+    /// Some path provably gets here. `false` behind a call that may never return.
+    certain: bool,
 }
 
 impl State {
@@ -80,6 +112,7 @@ impl State {
             lost: [None; Reg::COUNT],
             flags: ANY_FLAGS,
             return_moved: false,
+            certain: true,
         }
     }
 
@@ -90,7 +123,13 @@ impl State {
         for (a, b) in self.regs.iter_mut().zip(&other.regs) {
             *a = a.join(*b);
         }
-        self.slots.retain(|k, v| other.slots.get(k) == Some(v));
+        for k in other.slots.keys() {
+            self.slots.entry(*k).or_insert(Value::Unknown);
+        }
+        self.slots.retain(|k, v| {
+            *v = v.join(other.slot(*k));
+            *v != Value::Unknown
+        });
         self.saved |= other.saved;
         self.escaped |= other.escaped;
         for (a, b) in self.lost.iter_mut().zip(&other.lost) {
@@ -101,6 +140,7 @@ impl State {
         }
         self.flags |= other.flags;
         self.return_moved |= other.return_moved;
+        self.certain |= other.certain;
         *self != before
     }
 
@@ -119,6 +159,15 @@ impl State {
 
     pub fn return_moved(&self) -> bool {
         self.return_moved
+    }
+
+    pub fn is_certain(&self) -> bool {
+        self.certain
+    }
+
+    /// Number of known stack words, the part of a state that makes it expensive.
+    pub fn depth(&self) -> usize {
+        self.slots.len()
     }
 
     fn is_intact(&self, r: Reg) -> bool {
@@ -151,8 +200,9 @@ impl State {
     }
 
     /// Effect of a call that returned. `kept` are the registers the callee provably preserves;
-    /// `sp` counts as one of them.
-    pub fn after_call(&mut self, kept: RegSet) {
+    /// `sp` counts as one of them. `certain`: the callee provably can return.
+    pub fn after_call(&mut self, kept: RegSet, certain: bool) {
+        self.certain &= certain;
         for r in Reg::ALL {
             if kept & bit(r) == 0 {
                 self.regs[r.index()] = Value::Unknown;
@@ -179,29 +229,24 @@ impl State {
                 self.write(rd, v, at);
             }
             Instr::Lea { rd, m } => self.write(rd, self.address(m), at),
-            Instr::Alu { op, rd, rs1, rs2 } if op.writes_rd() => {
-                let v = match (op, self.reg(rs1), self.reg(rs2)) {
-                    (AluOp::Add, a, Value::Const(c)) => a.plus(c as i32),
-                    (AluOp::Add, Value::Const(c), b) => b.plus(c as i32),
-                    (AluOp::Sub, a, Value::Const(c)) => a.plus((c as i32).wrapping_neg()),
-                    _ => Value::Unknown,
+            Instr::Alu { op, rd, rs1, rs2 } => {
+                let same = rs1 == rs2 && matches!(op, AluOp::Sub | AluOp::Xor | AluOp::Cmp);
+                let (a, b) = if same {
+                    (Value::Const(0), Value::Const(0))
+                } else {
+                    (self.reg(rs1), self.reg(rs2))
                 };
-                self.write(rd, v, at);
+                return self.calculate(op, rd, a, b, at);
             }
-            Instr::AluI { op, rd, rs1, imm } if op.writes_rd() => {
-                let v = match op {
-                    AluOp::Add => self.reg(rs1).plus(imm),
-                    AluOp::Sub => self.reg(rs1).plus(imm.wrapping_neg()),
-                    _ => Value::Unknown,
-                };
-                self.write(rd, v, at);
+            Instr::AluI { op, rd, rs1, imm } => {
+                return self.calculate(op, rd, self.reg(rs1), Value::Const(imm as u32), at);
             }
             Instr::Neg { rd, .. }
             | Instr::Not { rd, .. }
             | Instr::Ldb { rd, .. }
             | Instr::Ldbs { rd, .. } => self.write(rd, Value::Unknown, at),
             Instr::Ld { rd, m } => {
-                let v = stack_offset(self.address(m)).map_or(Value::Unknown, |k| self.slot(k));
+                let v = stack_offset(self.address(m)).map_or(Value::Address, |k| self.slot(k));
                 self.write(rd, v, at);
             }
             Instr::St { rs, m } => self.store(self.address(m), Some(self.reg(rs))),
@@ -217,12 +262,35 @@ impl State {
                 self.write(rd, v, at);
             }
             Instr::Sys { .. } => self.write(Reg::R0, Value::Unknown, at),
-            // `cmp` and `tst` write only flags; the rest is handled by the caller.
+            // `nop`; jumps are handled by the caller.
             _ => {}
         }
         if instr.flag_effect() != FlagEffect::None {
             self.flags = ANY_FLAGS;
         }
+    }
+
+    /// An ALU instruction. With two known operands the result and the flags are known too.
+    fn calculate(&mut self, op: AluOp, rd: Reg, a: Value, b: Value, at: usize) {
+        let mut flags = ANY_FLAGS;
+        let v = match (op, a, b) {
+            (_, Value::Const(x), Value::Const(y)) => match alu(op, x, y) {
+                Ok((r, f)) => {
+                    flags = 1 << (f & FLAG_MASK);
+                    Value::Const(r)
+                }
+                Err(_) => Value::Unknown,
+            },
+            (AluOp::Add, a, Value::Const(c)) => a.plus(c as i32),
+            (AluOp::Add, Value::Const(c), b) => b.plus(c as i32),
+            (AluOp::Sub, a, Value::Const(c)) => a.plus((c as i32).wrapping_neg()),
+            _ => Value::Unknown,
+        };
+        if op.writes_rd() {
+            let v = if v == Value::Unknown { a.blur(b) } else { v };
+            self.write(rd, v, at);
+        }
+        self.flags = flags;
     }
 
     fn address(&self, m: Mem) -> Value {

@@ -9,7 +9,7 @@ use stapelwerk_core::lint::lint;
 fn check(player: &str, library: Option<&str>, entries: &[&str]) -> Vec<String> {
     let program = assemble(player, library, &MnemonicFilter::All)
         .unwrap_or_else(|d| panic!("{:?}\n{player}", d[0]));
-    let found = lint(&program, entries);
+    let found = lint(&program, entries).unwrap();
     found.iter().map(describe).collect()
 }
 
@@ -217,6 +217,59 @@ fn computed_jumps_silence_the_function() {
     );
 }
 
+/// `push` of an address and `ret` is a jump. Addresses come from tables or are computed.
+#[test]
+fn ret_as_a_jump_is_not_a_mistake() {
+    let table = "\n.data\ntable: .word one, one";
+    for target in [
+        "shl r1, r0, 2\nld r1, [r1 + table]\npush r1\nret",
+        "ld r1, [table]\nsub sp, 4\nst r1, [sp]\nret",
+        "ld r1, [table]\npush r1\njmp g",
+        "shl r1, r0, 3\nadd r1, one\npush r1\nret",
+        "mov r2, one\nadd r1, r0, r2\npush r1\nret",
+        "ld r1, [table]\njz .go\nmov r1, 5\n.go: push r1\nret",
+    ] {
+        let src = format!("call f\ncall g\nhalt\nf: {target}\none: ret\ng: ret{table}");
+        expect(&src, &[]);
+    }
+    // The address of the caller is overwritten, here by a single byte.
+    expect(&f("mov r4, 1\nstb r0, [sp]\nret"), &[]);
+}
+
+#[test]
+fn nothing_is_certain_behind_a_call_that_may_never_return() {
+    let die = "die: mov r1, quit\njmp r1\nquit: halt\n";
+    expect(&format!("jmp main\n{die}main: call die"), &[]);
+    expect(
+        &format!("jmp main\n{die}f: ret\nmain: call f\ncall die\nx: call x"),
+        &[],
+    );
+    // Neither in the caller of the caller …
+    expect(
+        &format!("jmp main\n{die}g: call die\nret\nmain: call g"),
+        &[],
+    );
+    // … but on every path that avoids the call.
+    expect(
+        &format!("jmp main\n{die}g: jz .a\ncall die\nret\n.a: push r0\nret\nmain: call g\nhalt"),
+        &["stack_at_ret 9 function=g height=4"],
+    );
+}
+
+#[test]
+fn known_flags_decide_a_jump() {
+    expect(
+        &f("mov r1, 1\ncmp r1, 1\njz f\npush r0"),
+        &["unreachable 2 last_line=2", "unreachable 6 last_line=6"],
+    );
+    expect(
+        "xor r0, r0, r0\njz end\npush r0\nend: halt",
+        &["unreachable 3 last_line=3"],
+    );
+    // Not in a counting loop: there the value changes.
+    expect("mov r1, 3\nloop: sub r1, 1\njnz loop\nhalt", &[]);
+}
+
 // --- lint.callee_saved -------------------------------------------------------------------------
 
 #[test]
@@ -267,6 +320,11 @@ fn callee_saved_registers_that_get_their_value_back() {
     expect(
         &f("mov r1, r4\nmov r4, 1\ncall g\nmov r4, r1\nret\ng: mov r1, 1\nret"),
         &["callee_saved 4 function=f reg=r4"],
+    );
+    // Only the write after the last restore counts.
+    expect(
+        &f("mov r1, r4\nmov r4, 1\nmov r4, r1\nmov r4, 2\nret"),
+        &["callee_saved 6 function=f reg=r4"],
     );
     // The function never returns.
     expect("call f\nf: mov r4, 1\nhalt", &[]);
@@ -366,6 +424,22 @@ fn into_the_next_function() {
         "call f\nhalt\nback: mov r0, 1\nf: cmp r0, 0\njz back\nret",
         &[],
     );
+}
+
+#[test]
+fn own_local_labels_are_not_the_next_function() {
+    let sum = |end: &str| {
+        format!(
+            "call sum\nhalt\nsum: mov r1, 0\n.step: cmp r0, 0\njz .end\nsub r0, 1\ncall .step\n.end: {end}ret"
+        )
+    };
+    expect(&sum(""), &[]);
+    expect(
+        &sum("push r1\n"),
+        &["stack_at_ret 9 function=sum.step height=4"],
+    );
+    // The main program has nothing to return to.
+    expect("main: call .f\n.f: ret", &["falls_through 1 next=main.f"]);
 }
 
 #[test]
