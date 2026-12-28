@@ -555,6 +555,11 @@ The CPU is invented. It has no pipeline and no cache model. What a level says ab
 
   'check.not_halted_budget': 'Cycle budget used up ({cycles} cycles): line {line} ran {count} times. An endless loop?',
 
+  'lint.stack_at_ret': 'A path leaves {function} here with {height} bytes on the stack instead of 0: push and pop do not match.',
+  'lint.callee_saved': '{function} overwrites {reg} here without saving it on the stack first.',
+  'lint.unreachable': 'No path reaches the instructions from here to line {last_line}.',
+  'lint.falls_through': 'The code runs on past its end here: a ret, jmp or halt is missing.',
+
   'lvl.unknown_section': 'Unknown section [{name}].',
   'lvl.unknown_key': 'Unknown key “{key}”.',
   'lvl.missing_key': 'Key “{key}” is missing.',

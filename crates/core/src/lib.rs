@@ -12,6 +12,7 @@
 //! | [`mem`], [`heap`], [`cpu`], [`sys`], [`machine`] | the machine | phase 1A |
 //! | [`asm`], [`disasm`] | assembler and disassembler | phase 1B |
 //! | [`level`], [`runner`], [`session`] | levels, tests, debugger | later phases |
+//! | [`lint`] | static checks of assembled programs (`stapelwerk lint`) | after 1.0.0 |
 
 #![forbid(unsafe_code)]
 
@@ -25,6 +26,7 @@ pub mod heap;
 pub mod isa;
 pub mod json;
 pub mod level;
+pub mod lint;
 pub mod machine;
 pub mod mem;
 pub mod program;

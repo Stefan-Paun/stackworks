@@ -1,5 +1,5 @@
 //! Diagnostics shared by the assembler (`asm.*`), the level parser (`lvl.*`), the test comparison
-//! (`check.*`), the ABI (`abi.*`) and run status (`run.*`).
+//! (`check.*`), the static checks (`lint.*`), the ABI (`abi.*`) and run status (`run.*`).
 //!
 //! Only keys and arguments live in the core; all human-readable texts live in the UI's i18n files.
 //! The complete list of keys with their argument names is [`ALL_KEYS`]; `docs/ERRORS.md` documents
@@ -73,7 +73,7 @@ pub fn write_args(w: &mut JsonWriter, args: &[(&'static str, Arg)]) {
     w.end_object();
 }
 
-/// An error found in source text (assembler or level file).
+/// An error found in source text (assembler or level file), or a warning (`lint.*`).
 ///
 /// Positions: `line` and `col` are 1-based, `col` and `len` count **UTF-16 code units** (so the
 /// browser editor can use them directly). `len` may be 0 for "at this position".
@@ -198,6 +198,11 @@ pub const ALL_KEYS: &[(&str, &[&str])] = &[
         "check.not_halted",
         &["status", "cycles?", "hottest_line?", "hottest_count?"],
     ),
+    // Static checks (warnings, see lint/).
+    ("lint.stack_at_ret", &["function", "height"]),
+    ("lint.callee_saved", &["function", "reg"]),
+    ("lint.unreachable", &["last_line"]),
+    ("lint.falls_through", &["next?"]),
     // WASM ABI.
     ("abi.bad_handle", &[]),
     ("abi.bad_arg", &[]),
@@ -223,7 +228,7 @@ mod tests {
         for (i, (k, _)) in ALL_KEYS.iter().enumerate() {
             let (family, name) = k.split_once('.').expect("family.name");
             assert!(
-                ["fault", "run", "asm", "lvl", "check", "abi"].contains(&family),
+                ["fault", "run", "asm", "lvl", "check", "lint", "abi"].contains(&family),
                 "{k}"
             );
             assert!(
