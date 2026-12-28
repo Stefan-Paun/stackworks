@@ -78,6 +78,17 @@ pub(crate) fn print_diags(
     diags: &[stapelwerk_core::diag::Diagnostic],
     err: &mut dyn Write,
 ) {
+    print_diag_lines(path, library, diags, err);
+    let _ = writeln!(err, "stapelwerk: {} error(s) in '{path}'", diags.len());
+}
+
+/// The lines of [`print_diags`] without the final count.
+pub(crate) fn print_diag_lines(
+    path: &str,
+    library: Option<&LibraryName<'_>>,
+    diags: &[stapelwerk_core::diag::Diagnostic],
+    err: &mut dyn Write,
+) {
     for d in diags {
         let line = match (d.file, library) {
             (stapelwerk_core::diag::FILE_LIBRARY, Some(lib)) => {
@@ -89,7 +100,6 @@ pub(crate) fn print_diags(
         };
         let _ = writeln!(err, "{line}");
     }
-    let _ = writeln!(err, "stapelwerk: {} error(s) in '{path}'", diags.len());
 }
 
 /// Assembles a file without library; prints diagnostics on failure.

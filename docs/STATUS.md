@@ -19,6 +19,7 @@ browser view and chapter 8 with five Setzwerk levels. What is still open is list
 | WebAssembly | ABI v1: 43 functions plus `memory` (`setz_compile` added), no imports ([ABI.md](ABI.md), [abi-exports.txt](abi-exports.txt)); `web/js/vm.js` is the only module that touches it |
 | Interface | chapter plan, workspace (editor, debugger, registers, stack, screen, console, hex dump, heap map, tests, result), manual, sandbox with share links, about page with progress export/import; German and English; light and dark theme; offline through a service worker. The JavaScript stand-in `vm-mock.js` is only used with `?mock=1` |
 | Tooling | `npm run build/start/test/test:browser/check` via `tools/*.mjs`; CI workflows `test` (Rust, site on Linux and macOS with Node 22 and 24, browser, fuzz/differential), `pages`, `codeql`; Dependabot for actions |
+| Static checks | `stapelwerk lint` (`crates/core/src/lint`): unbalanced stack, unsaved registers, unreachable code, missing `ret`/`halt` ([LEVELS.md](LEVELS.md#static-checks)); command line only so far |
 | Repository | README (EN/DE), CONTRIBUTING, SECURITY, CHANGELOG, CLAUDE.md, issue and pull request templates, MIT licence |
 
 ## Verification (measured 2026-11-10; Setzwerk rows 2026-11-17)

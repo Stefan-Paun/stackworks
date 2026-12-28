@@ -107,6 +107,18 @@ The `mismatch` of a test result that ran without a fault but did not pass.
 - `check.abi_clobbered` {reg, before, after} – A function test changed a callee-saved register (`r4`–`r7`, `fp`) or did not restore `sp`.
 - `check.not_halted` {status, cycles?, hottest_line?, hottest_count?} – The run ended with a status other than `HALTED` (e.g. `"WAITING_INPUT"`). For `"BUDGET_EXCEEDED"` the test runner adds `cycles` (cycles used), `hottest_line` (line of the player's file executed most often, 0 if none) and `hottest_count` (how often that line ran).
 
+## Static checks (`lint.*`)
+
+Warnings of `stapelwerk lint` ([LEVELS.md](LEVELS.md#static-checks)) about programs that assemble. They are
+never errors and never change what assembles or how it runs. Same shape as the assembler's
+diagnostics; they concern whole lines, so `col` is always 1 and `len` 0. `function` and `next` are
+labels (or an address such as `"0x0104"` if there is no label).
+
+- `lint.stack_at_ret` {function, height} – A path leaves `function` here with a stack height of `height` bytes instead of 0, so `ret` takes something else for the return address, or the caller gets a different `sp` back. Positive: a `pop` is missing; negative: too much was taken. Reported at the `ret`, or at a jump into another function that returns in its place.
+- `lint.callee_saved` {function, reg} – `function` overwrites the callee-saved register `reg` (`r4`–`r7`, `fp`) without having saved it on the stack first, and it is not provable that every `ret` gives the old value back. Reported at the first such write.
+- `lint.unreachable` {last_line} – No path reaches the player's instructions from here to `last_line`. One warning per connected run of instructions; unused functions of the library are not reported.
+- `lint.falls_through` {next?} – After this instruction the code runs on into the function `next`, or past the end of the program if `next` is absent: `ret`, `jmp` or `halt` is missing. A function that starts at a global label may run into its own local labels (`.name`), even if it also calls them. Also reported for a jump to a label behind the last instruction.
+
 ## WASM ABI (`abi.*`)
 
 Returned as `{"error":"abi.bad_handle"}` by JSON-returning exports.

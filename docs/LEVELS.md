@@ -194,6 +194,7 @@ line's comment.
 | `dis <file.img\|file.s>` | disassemble an image or an assembled source file |
 | `run <file.s> [--in "3 4"] [--in-text "…"] [--library lib.s] [--budget N] [--heap-check strict\|off] [--trace]` | assemble and run; print output, final status and optionally a trace |
 | `run <file.s> --level <file.lvl> [--test NAME\|INDEX] [--budget N] [--heap-check strict\|off] [--trace]` | run a program against a level's tests exactly like the game |
+| `lint <file.s> [--level <file.lvl>] [--library lib.s]` | warn about typical mistakes before running ([static checks](#static-checks)) |
 | `check-levels [--strict] [--mutate] <dir\|file>` | check level files (see above) |
 | `pack-levels <dir> <target-dir>` | pack levels for the web build |
 | `isa-table` | print the generated instruction table; CI compares it with [isa-table.md](isa-table.md) |
@@ -232,6 +233,33 @@ name `lib.s`). On a budget end `run` names the most executed line and how often 
 registers, flags and output it changed. `fuzz-gen` writes `fuzz-NNNNN.s` and `digests.txt`, one line
 per program: `file rand_seed budget status steps step:digest …` with the state digest every 1000
 steps and at the end (test mode, empty input).
+
+### Static checks
+
+`lint` assembles the file like `run` does (with `--level` against the level's `[library]` and
+`allow`/`forbid` filter) and follows every path through every function without running it. It
+reports four mistakes the assembler accepts: a function that is left with an unbalanced stack, a
+callee-saved register that is overwritten unsaved, code no path reaches, and code that runs on into
+the next function or past the end of the program (keys `lint.*` in [ERRORS.md](ERRORS.md#static-checks-lint)).
+
+- Warnings go to stderr in the format of the assembler's diagnostics, with a count at the end. Exit
+  code 0 without warnings (`ok: no warnings` on stdout); 1 with warnings, or if the program cannot
+  be checked (not readable, does not assemble, lacks a function the level calls, or has too many
+  paths to follow); 2 for usage errors, including a Setzwerk file (`.sz`): compile it first.
+- Functions are the targets of `call LABEL` on reachable paths and, with `--level`, the `call`
+  labels of the tests. The code from the program start is the main program and has no calling
+  convention to keep, unless it is itself such a function.
+- A warning is meant to be right, so the checks stay silent when something cannot be proven: where
+  paths meet with different stack heights, behind a call that may never return, and in functions
+  with `jmp rs`, `call rs` or a `ret` to an address that was computed or loaded from memory. While
+  the program contains such a jump, or a `ret` that does not provably take its return address,
+  unreachable code is not reported either. No warnings therefore does not mean no mistakes.
+- What the checks assume: a conditional jump can go both ways unless the flags were already tested
+  or known register values decide it (such a jump never makes code "unreachable"); a store through
+  an unknown pointer does not hit a saved register or return address on the stack; an argument or
+  function result that is pushed is not a jump target for `ret`.
+- By the calling convention a function that deliberately runs into the next one (two entry points)
+  and one that keeps `r4` anywhere but on the stack are reported too, even if they work.
 
 ## Sample level
 

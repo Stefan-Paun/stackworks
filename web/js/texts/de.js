@@ -556,6 +556,11 @@ Die CPU ist erfunden. Sie hat kein Pipeline- und kein Cache-Modell. Was ein Leve
 
   'check.not_halted_budget': 'Zyklenbudget aufgebraucht ({cycles} Zyklen): Zeile {line} lief {count}-mal. Endlosschleife?',
 
+  'lint.stack_at_ret': 'Ein Weg verlässt {function} hier mit einer Stackhöhe von {height} statt 0 Bytes: push und pop passen nicht zusammen.',
+  'lint.callee_saved': '{function} überschreibt hier {reg}, ohne es vorher auf dem Stack zu sichern.',
+  'lint.unreachable': 'Kein Weg führt zu den Befehlen von hier bis Zeile {last_line}.',
+  'lint.falls_through': 'Der Code läuft hier über sein Ende hinaus: Es fehlt ein ret, jmp oder halt.',
+
   'lvl.unknown_section': 'Unbekannter Abschnitt [{name}].',
   'lvl.unknown_key': 'Unbekannter Schlüssel „{key}“.',
   'lvl.missing_key': 'Schlüssel „{key}“ fehlt.',

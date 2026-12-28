@@ -86,6 +86,7 @@ Das Kommandozeilenwerkzeug führt Programme und Levels ohne Browser aus:
 ```sh
 cargo run -q -p stapelwerk-cli -- run loesung.s --level levels/2-2-bis-zur-null.lvl
 cargo run -q -p stapelwerk-cli -- run loesung.s --level levels/2-2-bis-zur-null.lvl --test grundfall --trace
+cargo run -q -p stapelwerk-cli -- lint loesung.s   # warnt vor unausgeglichenem Stack und verlorenen Registern
 cargo run -q -p stapelwerk-cli -- --help
 ```
 

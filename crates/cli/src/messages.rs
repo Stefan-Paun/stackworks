@@ -194,6 +194,23 @@ const TEMPLATES: &[(&str, &str)] = &[
         "{reg} changed from {before:x} to {after:x}; r4-r7, fp and sp must be restored",
     ),
     ("check.not_halted", "the run ended with status {status}"),
+    // Static checks.
+    (
+        "lint.stack_at_ret",
+        "a path leaves '{function}' here with a stack height of {height} bytes instead of 0 (push and pop do not match)",
+    ),
+    (
+        "lint.callee_saved",
+        "'{function}' overwrites {reg} here without saving it on the stack first",
+    ),
+    (
+        "lint.unreachable",
+        "no path reaches the code from here to line {last_line}",
+    ),
+    (
+        "lint.falls_through",
+        "the code runs on past its end here: ret, jmp or halt is missing",
+    ),
 ];
 
 fn arg<'a>(args: &'a [(&'static str, Arg)], name: &str) -> Option<&'a Arg> {
@@ -248,6 +265,12 @@ pub fn describe(key: &str, args: &[(&'static str, Arg)]) -> String {
         text.push_str(&format!(
             ": cycle budget used up after {cycles} cycles, line {line} ran {count} times"
         ));
+    }
+    if key == "lint.falls_through" {
+        match arg(args, "next") {
+            Some(Arg::Str(next)) => text.push_str(&format!(" (next comes '{next}')")),
+            _ => text.push_str(" (next comes the end of the program)"),
+        }
     }
     if key == "asm.imm_range" && matches!(arg(args, "hint"), Some(Arg::Str(h)) if h == "li") {
         text.push_str(" (use 'li' for large constants)");
