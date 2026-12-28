@@ -126,8 +126,12 @@ fn compare(program: &Program, claims: &Claims, seed: u32) -> u32 {
         }
         let (next, new_sp) = (m.state.pc, m.state.regs[Reg::Sp.index()]);
         match instr {
-            Instr::Push { .. } => {
+            // Arguments may be changed; saved registers and return addresses may not.
+            Instr::Push { rs } if rs.is_callee_saved() => {
                 pushed.insert(new_sp);
+            }
+            Instr::Push { .. } => {
+                pushed.remove(&new_sp);
             }
             Instr::Call { .. } | Instr::CallReg { .. } => {
                 pushed.insert(new_sp);
@@ -227,7 +231,7 @@ fn statement(
             rs: reg(rng),
             m: based(Reg::Sp, 4 * rng.below(3) as i16),
         },
-        _ => match rng.below(7) {
+        _ => match rng.below(11) {
             0 => Instr::Jump {
                 cond: Cond::Always,
                 off: to(functions[1 + rng.below(functions.len() as u64 - 1) as usize]),
@@ -237,6 +241,16 @@ fn statement(
             2 | 3 => movi(reg(rng), 0x100 + 4 * rng.below(here as u64 + 8) as i16),
             4 => Instr::JumpReg { rs: reg(rng) },
             5 => Instr::CallReg { rs: reg(rng) },
+            // Pointers into the stack, and access through them.
+            6 | 7 => mov(reg(rng), Reg::Sp),
+            8 => Instr::St {
+                rs: reg(rng),
+                m: based(reg(rng), 4 * rng.below(3) as i16),
+            },
+            9 => Instr::Ld {
+                rd: reg(rng),
+                m: based(Reg::Sp, 4 * rng.below(3) as i16),
+            },
             _ => Instr::Sys { n: 8 },
         },
     }

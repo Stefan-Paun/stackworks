@@ -2,7 +2,7 @@
 
 use crate::consts::{DATA_START, TEXT_START};
 use crate::cpu::alu;
-use crate::isa::{AluOp, Cond, FLAG_MASK, FlagEffect, Instr, Mem, Reg};
+use crate::isa::{AluOp, Cond, FlagEffect, Instr, Mem, Reg};
 use std::collections::BTreeMap;
 
 /// A value as far as it can be proven.
@@ -38,7 +38,7 @@ impl Value {
 
     /// `true` if the value may be meant as the address of an instruction.
     pub fn may_be_code(self) -> bool {
-        let in_text = |c: u32| (TEXT_START..DATA_START).contains(&c) && c % 4 == 0;
+        let in_text = |c: u32| (TEXT_START..DATA_START).contains(&c) && c.is_multiple_of(4);
         match self {
             Value::Address => true,
             Value::Const(c) => in_text(c),
@@ -91,9 +91,13 @@ pub struct State {
     /// First write (word index) that destroyed the unsaved entry value of a register.
     lost: [Option<usize>; Reg::COUNT],
     flags: FlagSet,
+    /// The flag word calculated from known values, if any. It never excludes a path, it only
+    /// makes the other way uncertain.
+    expected: Option<u32>,
     /// The return address was loaded into a register, so the function may return in its own way.
     return_moved: bool,
-    /// Some path provably gets here. `false` behind a call that may never return.
+    /// Some path provably gets here. `false` behind a call that may never return and behind a
+    /// jump that known values decide the other way.
     certain: bool,
 }
 
@@ -111,6 +115,7 @@ impl State {
             escaped: 0,
             lost: [None; Reg::COUNT],
             flags: ANY_FLAGS,
+            expected: None,
             return_moved: false,
             certain: true,
         }
@@ -139,6 +144,9 @@ impl State {
             };
         }
         self.flags |= other.flags;
+        if self.expected != other.expected {
+            self.expected = None;
+        }
         self.return_moved |= other.return_moved;
         self.certain |= other.certain;
         *self != before
@@ -155,6 +163,15 @@ impl State {
 
     pub fn slot(&self, off: i32) -> Value {
         self.slots.get(&off).copied().unwrap_or(Value::Unknown)
+    }
+
+    /// The value a load of the stack word at `off` gives. Numbers may have been changed through a
+    /// pointer or by a callee, so they are not trusted.
+    fn reload(&self, off: i32) -> Value {
+        match self.slot(off) {
+            v @ Value::Const(_) => v.blur(Value::Unknown),
+            v => v,
+        }
     }
 
     pub fn return_moved(&self) -> bool {
@@ -196,6 +213,9 @@ impl State {
                 self.flags &= !(1 << f);
             }
         }
+        if self.expected.is_some_and(|f| cond.holds(f) != taken) {
+            self.certain = false;
+        }
         (self.flags != 0).then_some(self)
     }
 
@@ -214,6 +234,7 @@ impl State {
             None => self.slots.clear(),
         }
         self.flags = ANY_FLAGS;
+        self.expected = None;
     }
 
     /// Effect of an instruction that is not a jump, call or `ret`, at word index `at`.
@@ -246,7 +267,7 @@ impl State {
             | Instr::Ldb { rd, .. }
             | Instr::Ldbs { rd, .. } => self.write(rd, Value::Unknown, at),
             Instr::Ld { rd, m } => {
-                let v = stack_offset(self.address(m)).map_or(Value::Address, |k| self.slot(k));
+                let v = stack_offset(self.address(m)).map_or(Value::Address, |k| self.reload(k));
                 self.write(rd, v, at);
             }
             Instr::St { rs, m } => self.store(self.address(m), Some(self.reg(rs))),
@@ -257,7 +278,7 @@ impl State {
                 self.store(sp, Some(v));
             }
             Instr::Pop { rd } => {
-                let v = self.sp().map_or(Value::Unknown, |k| self.slot(k));
+                let v = self.sp().map_or(Value::Unknown, |k| self.reload(k));
                 self.write(Reg::Sp, self.reg(Reg::Sp).plus(4), at);
                 self.write(rd, v, at);
             }
@@ -267,16 +288,18 @@ impl State {
         }
         if instr.flag_effect() != FlagEffect::None {
             self.flags = ANY_FLAGS;
+            self.expected = None;
         }
     }
 
-    /// An ALU instruction. With two known operands the result and the flags are known too.
+    /// An ALU instruction. With two known operands the result is known too.
     fn calculate(&mut self, op: AluOp, rd: Reg, a: Value, b: Value, at: usize) {
-        let mut flags = ANY_FLAGS;
+        self.flags = ANY_FLAGS;
+        self.expected = None;
         let v = match (op, a, b) {
             (_, Value::Const(x), Value::Const(y)) => match alu(op, x, y) {
                 Ok((r, f)) => {
-                    flags = 1 << (f & FLAG_MASK);
+                    self.expected = Some(f);
                     Value::Const(r)
                 }
                 Err(_) => Value::Unknown,
@@ -290,7 +313,6 @@ impl State {
             let v = if v == Value::Unknown { a.blur(b) } else { v };
             self.write(rd, v, at);
         }
-        self.flags = flags;
     }
 
     fn address(&self, m: Mem) -> Value {

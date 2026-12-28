@@ -124,9 +124,10 @@ impl Graph {
         self.labels.contains(&addr)
     }
 
-    /// `true` if the instruction at `i` has only local labels (`.name`).
-    pub fn is_local(&self, i: usize) -> bool {
-        self.is_label(self.addr(i)) && !self.global_labels.contains(&self.addr(i))
+    /// `true` if `i` has a local label (`.name`) that belongs to the global label at `function`.
+    pub fn is_own_label(&self, function: usize, i: usize) -> bool {
+        let (f, a) = (self.addr(function), self.addr(i));
+        f < a && self.is_label(a) && self.global_labels.range(..=a).next_back() == Some(&f)
     }
 
     /// Target of a jump or call at `i` with a distance of `off` words.

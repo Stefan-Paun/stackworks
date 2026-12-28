@@ -254,8 +254,8 @@ the next function or past the end of the program (keys `lint.*` in [ERRORS.md](E
   `jmp rs`, `call rs` or a `ret` to an address that was computed or loaded from memory. While the
   program contains such a jump, or a `ret` that does not provably take its return address,
   unreachable code is not reported either. No warnings therefore does not mean no mistakes.
-- What the checks assume: a conditional jump can go both ways unless the flags are known or were
-  already tested; a store through an unknown pointer does not hit a saved register or return address
+- What the checks assume: a conditional jump can go both ways unless the flags were already tested
+  or known register values decide it (such a jump never makes code "unreachable"); a store through an unknown pointer does not hit a saved register or return address
   on the stack; an argument or function result that is pushed is not a jump target for `ret`.
 - By the calling convention a function that deliberately runs into the next one (two entry points)
   and one that keeps `r4` anywhere but on the stack are reported too, even if they work.

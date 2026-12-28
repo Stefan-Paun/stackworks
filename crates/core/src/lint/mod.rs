@@ -6,8 +6,8 @@
 //!
 //! **Certainty first.** Whatever cannot be proven is unknown, and unknown means silence:
 //!
-//! - every conditional jump may go both ways, unless the flags are known on this path or already
-//!   tested so that one way is excluded;
+//! - every conditional jump may go both ways, unless the flags already tested on this path exclude it;
+//! - a way that known register values rule out is followed, but nothing is reported there;
 //! - where two paths meet with different values (for example stack heights), the value is unknown;
 //! - a function that contains `jmp rs`, `call rs` or a `ret` to a computed address gets no
 //!   `lint.stack_at_ret`, `lint.callee_saved` or `lint.falls_through`;

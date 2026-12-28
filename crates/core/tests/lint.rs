@@ -256,18 +256,55 @@ fn nothing_is_certain_behind_a_call_that_may_never_return() {
     );
 }
 
+/// Known values prevent wrong warnings, but never cause one.
 #[test]
-fn known_flags_decide_a_jump() {
+fn known_values_only_silence() {
+    expect("loop: mov r1, 1\ncmp r1, 1\njz loop", &[]);
+    expect("loop: xor r0, r0, r0\njz loop", &[]);
+    expect(&f("mov r1, 1\ncmp r1, 0\njnz .a\npush r0\n.a: ret"), &[]);
     expect(
-        &f("mov r1, 1\ncmp r1, 1\njz f\npush r0"),
-        &["unreachable 2 last_line=2", "unreachable 6 last_line=6"],
+        &f("mov r1, 1\ncmp r1, 0\njnz .a\npush r0\nret\n.a: ret"),
+        &[],
+    );
+    // A first exercise with fixed values.
+    expect(
+        "mov r0, 5\nmov r1, 3\ncmp r0, r1\njgt big\nmov r0, r1\nbig: halt",
+        &[],
+    );
+    // The way that is taken is still checked; so is a loop whose value changes.
+    expect(
+        &f("mov r1, 1\ncmp r1, 1\njz .a\nret\n.a: push r0\nret"),
+        &["stack_at_ret 8 function=f height=4"],
+    );
+    expect("mov r1, 3\nloop: sub r1, 1\njnz loop", &["falls_through 3"]);
+}
+
+/// Numbers on the stack may change through a pointer or in a callee.
+#[test]
+fn numbers_on_the_stack_are_not_trusted() {
+    // An array with a computed index, an output parameter, a stack argument that g changes.
+    expect(
+        &f(
+            "push fp\nmov fp, sp\nsub sp, 8\nmov r1, 0\nst r1, [fp - 4]\nadd r2, r0, fp\nst r0, [r2 - 8]\n\
+            ld r0, [fp - 4]\ncmp r0, 1\njz .one\nmov r0, 10\n.one: mov sp, fp\npop fp\nret",
+        ),
+        &[],
     );
     expect(
-        "xor r0, r0, r0\njz end\npush r0\nend: halt",
-        &["unreachable 3 last_line=3"],
+        "mov r1, 0\npush r1\nmov r0, sp\ncall read\npop r1\ncmp r1, 0\njnz ok\nfail: jmp fail\n\
+         ok: halt\nread: mov r1, r0\nsys READ_INT\nst r0, [r1]\nret",
+        &[],
     );
-    // Not in a counting loop: there the value changes.
-    expect("mov r1, 3\nloop: sub r1, 1\njnz loop\nhalt", &[]);
+    expect(
+        "mov r1, 5\npush r1\ncall g\npop r0\ncmp r0, 5\njz same\nsys WRITE_INT\nsame: halt\n\
+         g: ld r1, [sp + 4]\nadd r1, r1\nst r1, [sp + 4]\nret",
+        &[],
+    );
+    // Used as the size of a frame, such a number makes the height unknown.
+    expect(
+        &f("mov r1, 4\npush r1\ncall g\npop r1\nsub sp, r1\nret\ng: ret"),
+        &[],
+    );
 }
 
 // --- lint.callee_saved -------------------------------------------------------------------------
@@ -437,6 +474,15 @@ fn own_local_labels_are_not_the_next_function() {
     expect(
         &sum("push r1\n"),
         &["stack_at_ret 9 function=sum.step height=4"],
+    );
+    // Without its ret, g runs into a part of f.
+    expect(
+        "call g\ncall f\nhalt\ng: mov r1, 0\nf: mov r1, 1\n.step: jz .end\ncall .step\n.end: ret",
+        &["falls_through 4 next=f"],
+    );
+    expect(
+        "call g\nhalt\ng: call f.step\nf: mov r1, 1\n.step: ret",
+        &["falls_through 4 next=f.step"],
     );
     // The main program has nothing to return to.
     expect("main: call .f\n.f: ret", &["falls_through 1 next=main.f"]);

@@ -401,7 +401,7 @@ impl Walk<'_> {
             Place::Code(f) if self.is_other_function(f) => {
                 let summary = self.use_function(f);
                 // `.step` called by its own function: running into it is an ordinary loop entry.
-                if self.called && graph.is_local(f) {
+                if self.called && graph.is_own_label(self.entry, f) {
                     if summary.returns {
                         self.leave(at, &state, summary);
                     }
