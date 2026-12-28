@@ -271,12 +271,51 @@ fn known_values_only_silence() {
         "mov r0, 5\nmov r1, 3\ncmp r0, r1\njgt big\nmov r0, r1\nbig: halt",
         &[],
     );
+    // Two paths with different values meet: both ways are possible again.
+    expect(
+        &f(
+            "jz .a\nmov r1, 1\ncmp r1, 1\njmp .b\n.a: mov r1, 0\ncmp r1, 1\n.b: jnz .c\nret\n\
+            .c: push r0\nret",
+        ),
+        &["stack_at_ret 12 function=f height=4"],
+    );
     // The way that is taken is still checked; so is a loop whose value changes.
     expect(
         &f("mov r1, 1\ncmp r1, 1\njz .a\nret\n.a: push r0\nret"),
         &["stack_at_ret 8 function=f height=4"],
     );
     expect("mov r1, 3\nloop: sub r1, 1\njnz loop", &["falls_through 3"]);
+}
+
+#[test]
+fn uncertain_paths_stay_uncertain_where_they_meet_others() {
+    // r4 is only overwritten on the way to die, or on a way that known values rule out.
+    let die = "die: ld r1, [table]\njmp r1\nquit: halt\n.data\ntable: .word quit";
+    expect(
+        &format!("call f\nhalt\nf: cmp r0, 0\njz .ok\nmov r4, r0\ncall die\n.ok: ret\n{die}"),
+        &[],
+    );
+    for way in [
+        "jz .skip\nmov r4, 5\n.skip: ret",
+        "jnz .do\njmp .skip\n.do: mov r4, 5\n.skip: ret",
+    ] {
+        expect(&f(&format!("mov r1, 0\ncmp r1, 0\n{way}")), &[]);
+    }
+    // The write on the certain path still counts, whichever path comes first.
+    expect(
+        &f("mov r1, 0\ncmp r1, 0\njz .a\nmov r4, 5\njmp .end\n.a: mov r4, 6\n.end: ret"),
+        &["callee_saved 8 function=f reg=r4"],
+    );
+    // The only ret of f is on a way that known values rule out.
+    for exit in ["ret", "jmp g"] {
+        expect(
+            &format!(
+                "jmp main\nf: mov r1, 1\ncmp r1, 0\njz .a\nhalt\n.a: {exit}\ng: ret\n\
+                 main: jnz x\ncall g\nhalt\nx: call f"
+            ),
+            &[],
+        );
+    }
 }
 
 /// Numbers on the stack may change through a pointer or in a callee.

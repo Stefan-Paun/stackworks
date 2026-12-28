@@ -433,7 +433,11 @@ impl Walk<'_> {
         out.summary.returns = true;
         let kept = state.intact() & via.keeps;
         // What this exit means for the caller, if it goes back there at all.
-        let mut seen = Summary { keeps: kept, ..via };
+        let mut seen = Summary {
+            keeps: kept,
+            certain: via.certain && state.is_certain(),
+            ..via
+        };
         match state.sp() {
             Some(0) if state.slot(0) == Value::Return => {}
             Some(off) if !self.called => {

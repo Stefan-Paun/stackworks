@@ -117,7 +117,7 @@ labels (or an address such as `"0x0104"` if there is no label).
 - `lint.stack_at_ret` {function, height} – A path leaves `function` here with a stack height of `height` bytes instead of 0, so `ret` takes something else for the return address, or the caller gets a different `sp` back. Positive: a `pop` is missing; negative: too much was taken. Reported at the `ret`, or at a jump into another function that returns in its place.
 - `lint.callee_saved` {function, reg} – `function` overwrites the callee-saved register `reg` (`r4`–`r7`, `fp`) without having saved it on the stack first, and it is not provable that every `ret` gives the old value back. Reported at the first such write.
 - `lint.unreachable` {last_line} – No path reaches the player's instructions from here to `last_line`. One warning per connected run of instructions; unused functions of the library are not reported.
-- `lint.falls_through` {next?} – After this instruction the code runs on into the function `next`, or past the end of the program if `next` is absent: `ret`, `jmp` or `halt` is missing. A function may run into its own local label (`.name`), even if it also calls it. Also reported for a jump to a label behind the last instruction.
+- `lint.falls_through` {next?} – After this instruction the code runs on into the function `next`, or past the end of the program if `next` is absent: `ret`, `jmp` or `halt` is missing. A function that starts at a global label may run into its own local labels (`.name`), even if it also calls them. Also reported for a jump to a label behind the last instruction.
 
 ## WASM ABI (`abi.*`)
 

@@ -137,11 +137,16 @@ impl State {
         });
         self.saved |= other.saved;
         self.escaped |= other.escaped;
-        for (a, b) in self.lost.iter_mut().zip(&other.lost) {
-            *a = match (*a, *b) {
-                (Some(x), Some(y)) => Some(x.min(y)),
-                (x, y) => x.or(y),
-            };
+        // What an uncertain path has overwritten does not count on a certain one.
+        if other.certain && !self.certain {
+            self.lost = other.lost;
+        } else if other.certain == self.certain {
+            for (a, b) in self.lost.iter_mut().zip(&other.lost) {
+                *a = match (*a, *b) {
+                    (Some(x), Some(y)) => Some(x.min(y)),
+                    (x, y) => x.or(y),
+                };
+            }
         }
         self.flags |= other.flags;
         if self.expected != other.expected {
