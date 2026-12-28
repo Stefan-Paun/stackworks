@@ -30,6 +30,7 @@ The command-line tool (binary `stapelwerk`, run it with `cargo run -q -p stapelw
 | `dis <file.img\|file.s>` | disassemble |
 | `run <file.s> [--in "3 4"] [--in-text "…"] [--trace]` | run a program in test mode |
 | `run <file.s> --level <file.lvl> [--test NAME\|INDEX] [--trace]` | run a program against a level's tests exactly like the game |
+| `lint <file.s> [--level <file.lvl>] [--library lib.s]` | warn about unbalanced stacks, lost registers and unreachable code |
 | `check-levels [--strict] [--mutate] <dir\|file>` | check level files |
 | `pack-levels <dir> <target-dir>` | pack levels for the web build |
 | `isa-table` | print the generated instruction table |

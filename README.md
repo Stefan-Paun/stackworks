@@ -86,6 +86,7 @@ The command-line tool runs programs and levels outside the browser:
 ```sh
 cargo run -q -p stapelwerk-cli -- run solution.s --level levels/2-2-bis-zur-null.lvl
 cargo run -q -p stapelwerk-cli -- run solution.s --level levels/2-2-bis-zur-null.lvl --test grundfall --trace
+cargo run -q -p stapelwerk-cli -- lint solution.s   # warns about unbalanced stacks and lost registers
 cargo run -q -p stapelwerk-cli -- --help
 ```
 
