@@ -7,6 +7,7 @@ mod args;
 mod compile_cmd;
 mod fuzz;
 mod levels_cmds;
+mod lint_cmd;
 mod messages;
 mod program_cmds;
 mod run_level;
@@ -62,6 +63,14 @@ const COMMANDS: &[CommandSpec] = &[
             opt("--level", true, false),
             opt("--test", true, false),
         ],
+        min_positional: 1,
+        max_positional: 1,
+    },
+    CommandSpec {
+        name: "lint",
+        usage: "lint <file.s> [--level <file.lvl>] [--library lib.s]",
+        about: "Warn about unbalanced stacks, lost registers and unreachable code before running.",
+        options: &[opt("--level", true, false), opt("--library", true, false)],
         min_positional: 1,
         max_positional: 1,
     },
@@ -154,6 +163,7 @@ fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
         "dis" => program_cmds::cmd_dis(&parsed, out, err),
         "compile" => compile_cmd::cmd_compile(&parsed, out, err),
         "run" => program_cmds::cmd_run(&parsed, out, err),
+        "lint" => lint_cmd::cmd_lint(&parsed, out, err),
         "check-levels" => levels_cmds::cmd_check_levels(&parsed, out, err),
         "pack-levels" => levels_cmds::cmd_pack_levels(&parsed, out, err),
         "fuzz-gen" => {
