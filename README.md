@@ -185,7 +185,7 @@ Letter shortcuts rest while you type.
 **Known gaps:**
 
 - The 64×64 screen and the heap map are pictures. A screen reader gets a summary (how many pixels are set or wrong, how many blocks are live), not the picture itself. Single pixels of the screen can be read with the keyboard: focus the picture, then arrow keys, or `N` for the next wrong pixel.
-- `Tab` does not get past the editor: `Esc` leads back to the toolbar in front of it. The panes behind it (registers, stack, screen, console, memory) are reached backwards with `Shift` + `Tab`.
+- `Tab` does not get past the editor: `Esc` leads back to the toolbar in front of it. What comes after it (registers, screen, memory) is reached backwards with `Shift` + `Tab`.
 - The editor is a plain text field without spoken syntax hints.
 - Nobody who relies on a screen reader has tested it yet. Feedback is very welcome.
 

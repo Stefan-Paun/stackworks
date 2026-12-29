@@ -163,8 +163,8 @@ export function createScreen({ t, announce }) {
     if (ev.type === 'pointermove' && hover?.x === x && hover.y === y) return;
     hover = { x, y };
     byKey = false;
-    // A click also focuses the frame: the keys go on from the clicked pixel.
-    if (ev.type === 'pointerdown') { cursor = hover; draw(); return; }
+    // A click also focuses the frame: the keys go on from the clicked pixel, after a drag from its end.
+    if (ev.type === 'pointerdown' || (focused && ev.buttons)) { cursor = hover; draw(); return; }
     renderInfo();
   }
   frame.addEventListener('pointermove', pointer);
@@ -184,7 +184,10 @@ export function createScreen({ t, announce }) {
     if (!view) return;
     const dir = wrongPixelKey(ev);
     let pos = dir ? null : movePixel(cursorPos(), ev);
-    if (!dir && !pos) return;
+    if (!dir && !pos) {
+      if (ev.key !== 'Shift') say = null; // a shortcut such as S announces its own result
+      return;
+    }
     ev.preventDefault(); // no scrolling, and the debugger shortcuts leave the key alone
     if (dir && view.expected) pos = findWrongPixel(view.actual, view.expected, cursor, dir);
     if (pos) cursor = pos;

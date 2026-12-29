@@ -104,6 +104,18 @@ test('movement keys, one announcement for a held key, shortcuts keep working', T
     await app.evaluate('new Promise((r) => setTimeout(r, 300))');
     assert.deepEqual(await app.evaluate('window.__said'), ['x 11, y 8, BLACK.']);
 
+    // A shortcut right after a move: its announcement is not replaced by the pixel.
+    await app.evaluate('window.__said.length = 0');
+    await tap(app, 'ArrowRight');
+    await app.press('s');
+    await app.until('window.__said.length > 0', 'step announced');
+    await app.evaluate('new Promise((r) => setTimeout(r, 400))');
+    const said = await app.evaluate('window.__said');
+    assert.equal(said.length, 1, said.join(' | '));
+    assert.doesNotMatch(said[0], /^x /);
+    await app.press('z');
+    await tap(app, 'ArrowLeft');
+
     // The debugger shortcuts work with the focus on the picture, Ctrl combinations are not taken.
     const before = (await app.evaluate(WS_STATE)).steps;
     await app.press('s');
@@ -141,6 +153,14 @@ test('pointer and keyboard: the last used one owns the readout', T, async () => 
     await mouse('mouseReleased', 20, 21);
     await tap(app, 'ArrowRight');
     assert.match(await app.evaluate(INFO), /^x 21y 21/, 'keys go on from the clicked pixel');
+    const finger = (type, x, y) => app.evaluate(`(() => {
+      const r = document.querySelector('.screen-frame').getBoundingClientRect();
+      document.querySelector('.screen-frame').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerType: 'touch', buttons: ${type === 'pointerleave' ? 0 : 1}, clientX: r.left + ${(x + 0.5) / 64} * r.width, clientY: r.top + ${(y + 0.5) / 64} * r.height }));
+    })()`);
+    await finger('pointerdown', 10, 10);
+    await finger('pointermove', 30, 31);
+    await finger('pointerleave', 30, 31);
+    assert.match(await app.evaluate(INFO), /^x 30y 31/, 'after a drag the cursor stays where it ended');
     assert.deepEqual(app.errors, []);
   } finally {
     await app.close();
