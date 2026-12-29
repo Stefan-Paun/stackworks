@@ -184,7 +184,8 @@ Buchstaben-Kürzel ruhen, solange du tippst.
 
 **Bekannte Lücken:**
 
-- Der 64×64-Bildschirm und die Heap-Karte sind Bilder. Ein Screenreader bekommt eine Zusammenfassung (wie viele Pixel gesetzt oder falsch sind, wie viele Blöcke leben), nicht das Bild selbst; die Pixel-Details beim Darüberfahren brauchen eine Maus.
+- Der 64×64-Bildschirm und die Heap-Karte sind Bilder. Ein Screenreader bekommt eine Zusammenfassung (wie viele Pixel gesetzt oder falsch sind, wie viele Blöcke leben), nicht das Bild selbst. Einzelne Pixel des Bildschirms lassen sich mit der Tastatur lesen: Fokus auf das Bild, dann Pfeiltasten oder `N` für das nächste falsche Pixel.
+- `Tab` kommt nicht am Editor vorbei: `Esc` führt zurück zur Werkzeugleiste davor. Die Bereiche dahinter (Register, Stack, Bildschirm, Konsole, Speicher) erreichst du rückwärts mit `Umschalt` + `Tab`.
 - Der Editor ist ein schlichtes Textfeld ohne gesprochene Syntax-Hinweise.
 - Noch niemand, der auf einen Screenreader angewiesen ist, hat es getestet. Rückmeldungen sind sehr willkommen.
 

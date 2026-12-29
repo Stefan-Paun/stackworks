@@ -1,8 +1,10 @@
 // The 64×64 screen: Ist (current memory), Soll (expected image) and the
-// difference, marked with a red-pencil hatch per wrong pixel. The pointer
-// readout names coordinate, address, value and colour.
+// difference, marked with a red-pencil hatch per wrong pixel. The readout
+// names coordinate, address, value and colour of the pixel under the pointer
+// or under the pixel cursor, which the keys move while the frame has the focus.
 import { el, mount, setText } from '../dom.js';
 import { PALETTE, RGB, colorIndex } from '../palette.js';
+import { CURSOR_COLORS, findWrongPixel, isWrong, movePixel, pixelParts, pixelSentence, wrongPixelKey } from '../pixelinfo.js';
 import { SCREEN, hex } from '../machine.js';
 
 const MODES = ['ist', 'soll', 'diff'];
@@ -13,10 +15,14 @@ export function swatch(index) {
   node.style.backgroundColor = PALETTE[index].hex;
   return node;
 }
-const SCALE = 6; // overlay resolution per pixel for the diff hatch
+const SCALE = 6; // overlay resolution per pixel for the diff hatch and the cursor
+// A held key is announced after its release. The longer wait counts from the last key press and
+// covers a release that never arrives (some screen readers and macOS swallow it).
+const SAY_AFTER_RELEASE = 150;
+const SAY_WHILE_HELD = 1000;
 
-export function createScreen({ t }) {
-  const canvas = el('canvas', { class: 'screen-canvas', width: 64, height: 64, role: 'img', 'aria-label': t('screen.title') });
+export function createScreen({ t, announce }) {
+  const canvas = el('canvas', { id: 'screen-canvas', class: 'screen-canvas', width: 64, height: 64, role: 'img', 'aria-label': t('screen.title') });
   const overlay = el('canvas', { class: 'screen-overlay', width: 64 * SCALE, height: 64 * SCALE, 'aria-hidden': 'true' });
   const info = el('p', { class: 'screen-info mono' });
   const summary = el('p', { class: 'sr-only', 'aria-live': 'off' });
@@ -28,17 +34,28 @@ export function createScreen({ t }) {
     onclick: () => setMode(m),
   }, t(`screen.mode.${m}`)));
   const seg = el('div', { class: 'seg', role: 'group', 'aria-label': t('screen.modeLabel') }, segButtons);
-  const frame = el('div', { class: 'screen-frame' }, canvas, overlay, ticks);
+  const keysHint = el('p', { id: 'screen-keys', class: 'sr-only' }, t('screen.keysHint'));
+  // role=application: screen readers pass the arrow keys through instead of reading on.
+  const frame = el('div', {
+    class: 'screen-frame', tabindex: '0', role: 'application', 'aria-labelledby': 'screen-canvas', 'aria-describedby': 'screen-keys',
+  }, canvas, overlay, ticks);
   const node = el('section', { class: 'pane pane-screen', 'aria-labelledby': 'h-screen' },
     el('header', { class: 'pane-head' }, el('h2', { id: 'h-screen' }, t('screen.title')), seg),
-    el('div', { class: 'screen-body' }, frame, el('div', { class: 'screen-side' }, info, summary)));
+    el('div', { class: 'screen-body' }, frame, el('div', { class: 'screen-side' }, info, summary, keysHint)));
 
   const ctx = canvas.getContext('2d');
   const octx = overlay.getContext('2d');
   const image = ctx.createImageData(64, 64);
   let mode = 'ist';
-  let view = null;
+  let view = null; // {actual, expected}: 4096 bytes each
   let hover = null;
+  let cursor = null; // pixel cursor; null until first used, then drawn at (0, 0)
+  let focused = false;
+  let byKey = false; // the last used of pointer and keyboard owns the readout
+  let sayTimer = 0;
+  let say = null; // () => text still to be announced
+
+  const cursorPos = () => cursor ?? { x: 0, y: 0 };
 
   function setMode(m) {
     mode = m;
@@ -49,7 +66,7 @@ export function createScreen({ t }) {
   function pixels() {
     if (!view) return null;
     if (mode === 'soll') return view.expected;
-    return view.mem.subarray(SCREEN, SCREEN + 4096);
+    return view.actual;
   }
 
   function draw() {
@@ -70,12 +87,12 @@ export function createScreen({ t }) {
     octx.clearRect(0, 0, overlay.width, overlay.height);
     let wrong = 0;
     if (mode === 'diff' && view.expected) {
-      const cur = view.mem.subarray(SCREEN, SCREEN + 4096);
+      const cur = view.actual;
       const red = getComputedStyle(node).getPropertyValue('--pencil').trim() || '#C6372F';
       octx.strokeStyle = red;
       octx.lineWidth = 1.5;
       for (let i = 0; i < 4096; i++) {
-        if (colorIndex(cur[i]) === colorIndex(view.expected[i])) continue;
+        if (!isWrong(cur[i], view.expected[i])) continue;
         wrong++;
         const x = (i % 64) * SCALE, y = Math.floor(i / 64) * SCALE;
         octx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -87,6 +104,7 @@ export function createScreen({ t }) {
         octx.stroke();
       }
     }
+    if (focused) drawCursor();
     canvas.setAttribute('aria-label', mode === 'diff'
       ? t('screen.ariaDiff', { count: wrong })
       : t('screen.aria', { mode: t(`screen.mode.${mode}`), count: lit }));
@@ -94,24 +112,44 @@ export function createScreen({ t }) {
     renderInfo();
   }
 
+  // A dashed ring around the pixel and four arms, dashed in black and white: the pixel itself
+  // stays free, and the pattern shows on every colour and in both themes.
+  function drawCursor() {
+    const { x, y } = cursorPos();
+    const left = x * SCALE, top = y * SCALE;
+    const mx = left + SCALE / 2, my = top + SCALE / 2;
+    const near = SCALE / 2 + 5, far = near + 25;
+    const path = new Path2D();
+    path.rect(left - 2.5, top - 2.5, SCALE + 5, SCALE + 5);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      path.moveTo(mx + dx * near, my + dy * near);
+      path.lineTo(mx + dx * far, my + dy * far);
+    }
+    octx.save();
+    octx.lineWidth = 5;
+    octx.strokeStyle = CURSOR_COLORS[0];
+    octx.stroke(path);
+    octx.setLineDash([5, 5]);
+    octx.strokeStyle = CURSOR_COLORS[1];
+    octx.stroke(path);
+    octx.restore();
+  }
+
   function renderInfo() {
-    if (!hover || !view) {
+    const pos = focused && (byKey || !hover) ? cursorPos() : hover;
+    if (!pos || !view) {
       mount(info, el('span', { class: 'muted' }, t('screen.hoverHint')));
       return;
     }
-    const { x, y } = hover;
-    const addr = SCREEN + y * 64 + x;
-    const value = view.mem[addr];
+    const p = pixelParts(view.actual, view.expected, pos);
     const parts = [
-      el('span', {}, el('b', {}, 'x '), String(x)),
-      el('span', {}, el('b', {}, 'y '), String(y)),
-      el('span', {}, hex(addr, 4)),
-      el('span', {}, swatch(colorIndex(value)), `${hex(value, 2)} ${PALETTE[colorIndex(value)].name}`),
+      el('span', {}, el('b', {}, 'x '), String(p.x)),
+      el('span', {}, el('b', {}, 'y '), String(p.y)),
+      el('span', {}, hex(p.addr, 4)),
+      el('span', {}, swatch(p.color), `${hex(p.value, 2)} ${p.name}`),
     ];
-    if (view.expected) {
-      const e = view.expected[y * 64 + x];
-      parts.push(el('span', { class: colorIndex(e) !== colorIndex(value) ? 'is-wrong' : '' }, `${t('screen.mode.soll')} `,
-        swatch(colorIndex(e)), PALETTE[colorIndex(e)].name));
+    if (p.expected !== null) {
+      parts.push(el('span', { class: p.wrong ? 'is-wrong' : '' }, `${t('screen.mode.soll')} `, swatch(p.expected), p.expectedName));
     }
     mount(info, parts);
   }
@@ -121,16 +159,50 @@ export function createScreen({ t }) {
     const x = Math.floor(((ev.clientX - r.left) / r.width) * 64);
     const y = Math.floor(((ev.clientY - r.top) / r.height) * 64);
     if (x < 0 || y < 0 || x > 63 || y > 63) { hover = null; renderInfo(); return; }
+    // Trembling within one pixel does not take the readout away from the keyboard.
+    if (ev.type === 'pointermove' && hover?.x === x && hover.y === y) return;
     hover = { x, y };
+    byKey = false;
+    // A click also focuses the frame: the keys go on from the clicked pixel.
+    if (ev.type === 'pointerdown') { cursor = hover; draw(); return; }
     renderInfo();
   }
   frame.addEventListener('pointermove', pointer);
   frame.addEventListener('pointerdown', pointer);
   frame.addEventListener('pointerleave', () => { hover = null; renderInfo(); });
 
+  function sayIn(ms) {
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => {
+      const text = say;
+      say = null;
+      if (text && frame.isConnected && focused) announce(text());
+    }, ms);
+  }
+
+  frame.addEventListener('keydown', (ev) => {
+    if (!view) return;
+    const dir = wrongPixelKey(ev);
+    let pos = dir ? null : movePixel(cursorPos(), ev);
+    if (!dir && !pos) return;
+    ev.preventDefault(); // no scrolling, and the debugger shortcuts leave the key alone
+    if (dir && view.expected) pos = findWrongPixel(view.actual, view.expected, cursor, dir);
+    if (pos) cursor = pos;
+    byKey = true;
+    draw();
+    say = pos ? () => pixelSentence(t, pixelParts(view.actual, view.expected, pos))
+      : () => t(view.expected ? 'screen.noWrong' : 'screen.noExpected');
+    sayIn(SAY_WHILE_HELD);
+  });
+  frame.addEventListener('keyup', () => { if (say) sayIn(SAY_AFTER_RELEASE); });
+  frame.addEventListener('focus', () => { focused = true; byKey = true; draw(); });
+  frame.addEventListener('blur', () => { focused = false; say = null; draw(); });
+
   return {
     node,
-    update(next) { view = next; draw(); },
+    // A copy: focus and pointer events also come when the machine's memory is already gone,
+    // for example the blur when the whole page is replaced.
+    update({ mem, expected }) { view = { actual: mem.slice(SCREEN, SCREEN + 4096), expected }; draw(); },
     redraw: draw,
   };
 }
