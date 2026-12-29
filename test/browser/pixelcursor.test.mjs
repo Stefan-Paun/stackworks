@@ -82,12 +82,12 @@ test('movement keys, one announcement for a held key, shortcuts keep working', T
     await app.click('[data-action="restart"]');
     await tabToScreen(app);
     const steps = async (list) => { for (const [key, opts] of list) await tap(app, key, opts); return (await app.evaluate(INFO)).match(/^x (\d+)y (\d+)/).slice(1).map(Number); };
-    const scroll = await app.evaluate('[scrollX, scrollY]');
+    await app.evaluate(`window.__keys = []; window.addEventListener('keydown', (e) => window.__keys.push([e.key, e.defaultPrevented]))`);
     assert.deepEqual(await steps([['ArrowRight', SHIFT], ['ArrowRight'], ['ArrowDown'], ['PageDown']]), [9, 9]);
     assert.deepEqual(await steps([['ArrowLeft'], ['ArrowUp'], ['PageUp'], ['PageUp']]), [8, 0]);
     assert.deepEqual(await steps([['End'], ['ArrowDown', SHIFT], ['ArrowRight']]), [63, 8]);
     assert.deepEqual(await steps([['Home'], ['ArrowLeft']]), [0, 8]);
-    assert.deepEqual(await app.evaluate('[scrollX, scrollY]'), scroll, 'the page does not scroll');
+    assert.deepEqual((await app.evaluate('window.__keys')).filter(([, taken]) => !taken), [], 'the page does not scroll');
 
     // Held key: only the last position is announced.
     await app.until(`${LIVE} === 'x 0, y 8, BLACK.'`, 'last position');
@@ -110,6 +110,7 @@ test('movement keys, one announcement for a held key, shortcuts keep working', T
     await app.until(`(${WS_STATE}).steps === ${before + 1}`, 'one step');
     await tap(app, 'ArrowRight', { modifiers: 2 });
     assert.match(await app.evaluate(INFO), /^x 11y 8/);
+    assert.deepEqual(await app.evaluate('window.__keys.at(-1)'), ['ArrowRight', false], 'Ctrl+arrow stays with the browser');
     assert.deepEqual(app.errors, []);
   } finally {
     await app.close();
