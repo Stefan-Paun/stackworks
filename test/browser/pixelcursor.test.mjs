@@ -114,7 +114,14 @@ test('movement keys, one announcement for a held key, shortcuts keep working', T
     assert.equal(said.length, 1, said.join(' | '));
     assert.doesNotMatch(said[0], /^x /);
     await app.press('z');
-    await tap(app, 'ArrowLeft');
+    // Keys that do nothing here (screen readers use Ctrl and Caps Lock) leave the announcement alone.
+    for (const key of ['Control', 'CapsLock']) {
+      await app.evaluate('window.__said.length = 0');
+      await tap(app, 'ArrowLeft');
+      await tap(app, key);
+      await app.until(`window.__said.some((s) => /^x /.test(s))`, `pixel announced despite ${key}`);
+    }
+    await tap(app, 'ArrowRight');
 
     // The debugger shortcuts work with the focus on the picture, Ctrl combinations are not taken.
     const before = (await app.evaluate(WS_STATE)).steps;

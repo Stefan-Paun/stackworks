@@ -6,6 +6,7 @@ import { el, mount, setText } from '../dom.js';
 import { PALETTE, RGB, colorIndex } from '../palette.js';
 import { CURSOR_COLORS, findWrongPixel, isWrong, movePixel, pixelParts, pixelSentence, wrongPixelKey } from '../pixelinfo.js';
 import { SCREEN, hex } from '../machine.js';
+import { actionForKey } from '../keys.js';
 
 const MODES = ['ist', 'soll', 'diff'];
 
@@ -185,7 +186,7 @@ export function createScreen({ t, announce }) {
     const dir = wrongPixelKey(ev);
     let pos = dir ? null : movePixel(cursorPos(), ev);
     if (!dir && !pos) {
-      if (ev.key !== 'Shift') say = null; // a shortcut such as S announces its own result
+      if (actionForKey(ev)) say = null; // a shortcut such as S announces its own result
       return;
     }
     ev.preventDefault(); // no scrolling, and the debugger shortcuts leave the key alone
