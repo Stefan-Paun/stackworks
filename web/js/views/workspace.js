@@ -241,7 +241,7 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
   // State panes
   const registers = createRegisters({ t, onSetReg: (r, v) => setReg(r, v), onBackToChange: (k, target) => backToChange(k, target) });
   const stack = createStack({ t });
-  const screen = createScreen({ t });
+  const screen = createScreen({ t, announce: (text) => app.announce(text) });
   const consoleView = createConsole({
     t,
     interactive: sandbox,

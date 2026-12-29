@@ -188,6 +188,11 @@ export default {
   'screen.aria': 'Bildschirm 64 × 64, Ansicht {mode}, {count} Pixel nicht schwarz',
   'screen.ariaDiff': 'Unterschied zum Soll: {count} Pixel falsch',
   'screen.hoverHint': 'Zeig auf ein Pixel: Koordinate, Adresse, Wert und Farbe',
+  'screen.keysHint': 'Pfeiltasten bewegen den Pixelcursor, mit Umschalt um 8 Pixel. N springt zum nächsten falschen Pixel, Umschalt+N zum vorigen.',
+  'screen.pixel': 'x {x}, y {y}, {color}.',
+  'screen.pixelWrong': 'x {x}, y {y}, {color}, erwartet {expected}.',
+  'screen.noExpected': 'Kein Soll-Bild zum Vergleichen.',
+  'screen.noWrong': 'Kein falsches Pixel.',
 
   'console.title': 'Konsole',
   'console.input': 'Eingabe',
@@ -399,7 +404,13 @@ Die Heap-Karte zeigt jeden 4-Byte-Abschnitt mit eigenem Muster: frei, belegt, fr
 
 Die unteren 4 Bits wählen eine von 16 Farben. Die Namen sind Konstanten: \`BLACK BLUE GREEN CYAN RED MAGENTA BROWN LIGHTGRAY DARKGRAY LIGHTBLUE LIGHTGREEN LIGHTCYAN LIGHTRED PINK YELLOW WHITE\`.
 
-Bei Bild-Levels zeigt **Soll** das erwartete Bild und **Unterschied** jedes falsche Pixel schraffiert.`,
+Bei Bild-Levels zeigt **Soll** das erwartete Bild und **Unterschied** jedes falsche Pixel schraffiert.
+
+Mit der Tastatur: Geh mit Tab oder Umschalt+Tab auf das Bild, dann erscheint der Pixelcursor.
+
+- **Pfeiltasten** bewegen ihn um 1 Pixel, mit Umschalt um 8.
+- **Pos1** und **Ende** springen an den Anfang und das Ende der Zeile, **Bild auf** und **Bild ab** um 8 Zeilen.
+- **N** springt zum nächsten falschen Pixel, **Umschalt+N** zum vorigen.`,
 
   'manual.systemaufrufe.title': 'Systemaufrufe',
   'manual.systemaufrufe.body': `\`sys NAME\` ruft das Betriebssystem der Maschine. Systemaufrufe ändern nur r0 und kosten 4 Zyklen.

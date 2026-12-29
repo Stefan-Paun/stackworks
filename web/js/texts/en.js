@@ -187,6 +187,11 @@ export default {
   'screen.aria': 'Screen 64 × 64, view {mode}, {count} pixels not black',
   'screen.ariaDiff': 'Difference to expected: {count} pixels wrong',
   'screen.hoverHint': 'Point at a pixel: coordinate, address, value and colour',
+  'screen.keysHint': 'Arrow keys move the pixel cursor, with Shift by 8 pixels. N jumps to the next wrong pixel, Shift+N to the previous one.',
+  'screen.pixel': 'x {x}, y {y}, {color}.',
+  'screen.pixelWrong': 'x {x}, y {y}, {color}, expected {expected}.',
+  'screen.noExpected': 'No expected image to compare with.',
+  'screen.noWrong': 'No wrong pixel.',
 
   'console.title': 'Console',
   'console.input': 'Input',
@@ -398,7 +403,13 @@ The heap map draws every 4-byte granule with its own pattern: free, allocated, f
 
 The lower 4 bits choose one of 16 colours. Their names are constants: \`BLACK BLUE GREEN CYAN RED MAGENTA BROWN LIGHTGRAY DARKGRAY LIGHTBLUE LIGHTGREEN LIGHTCYAN LIGHTRED PINK YELLOW WHITE\`.
 
-In screen levels **Expected** shows the target image and **Difference** hatches every wrong pixel.`,
+In screen levels **Expected** shows the target image and **Difference** hatches every wrong pixel.
+
+With the keyboard: move to the picture with Tab or Shift+Tab, then the pixel cursor appears.
+
+- The **arrow keys** move it by 1 pixel, with Shift by 8.
+- **Home** and **End** jump to the start and end of the row, **Page Up** and **Page Down** by 8 rows.
+- **N** jumps to the next wrong pixel, **Shift+N** to the previous one.`,
 
   'manual.systemaufrufe.title': 'System calls',
   'manual.systemaufrufe.body': `\`sys NAME\` calls the machine's operating system. System calls change only r0 and cost 4 cycles.
