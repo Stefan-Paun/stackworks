@@ -33,8 +33,8 @@ the 1-based position in this list.
 - `fault.guard_page` {addr, access} – Data access to the guard segment 0xC000…0xCFFF between heap and stack.
 - `fault.write_to_code` {addr} – Store into the text segment (code is never writable).
 - `fault.misaligned` {addr, size} – Word access (`ld`, `st`) at an address that is not a multiple of 4; `size` is 4.
-- `fault.stack_overflow` {sp} – `push` or `call` would store below 0xD000. `sp` is the value before the instruction.
-- `fault.stack_underflow` {sp} – `pop` or `ret` would read at or above 0xF000. `sp` is the value before the instruction.
+- `fault.stack_overflow` {sp} – `push` or `call` would store below 0xD000, or `pop` or `ret` would read below it. `sp` is the value before the instruction.
+- `fault.stack_underflow` {sp} – `pop` or `ret` would read at or above 0xF000, or `push` or `call` would store there. `sp` is the value before the instruction.
 - `fault.stack_misaligned` {sp} – `sp` is not a multiple of 4 at `push`, `pop`, `call` or `ret`.
 - `fault.div_zero` – `div`, `divu`, `rem` or `remu` with divisor 0.
 - `fault.input_end` – `READ_INT` found no number left (test mode; input is closed).
@@ -44,8 +44,8 @@ the 1-based position in this list.
 - `fault.invalid_free` {addr} – `FREE` with an address that is not the start of a heap block.
 - `fault.double_free` {addr} – `FREE` of a block that is already freed.
 - `fault.unknown_syscall` {n} – `sys n` with a number that is not a system call.
-- `fault.string_too_long` {addr} – `WRITE_STR` found no terminating 0 within 4096 bytes from `addr`.
-- `fault.output_limit` – The output tape already holds 8192 entries.
+- `fault.string_too_long` {addr} – The string of `WRITE_STR` at `addr` has more than 4096 bytes before its terminating 0.
+- `fault.output_limit` – The call would put more than 8192 entries on the output tape.
 
 ## Run status (`run.*`)
 

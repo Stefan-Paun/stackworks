@@ -33,6 +33,10 @@ step('differential native vs. WASM (fuzz-gen, N = 50)', () =>
   run(process.execPath, [path.join('tools', 'differential.mjs'), '--seed', '1', '--count', '50']),
 );
 
+step('core vs. model from the specification (fuzz-gen, N = 50)', () =>
+  run(process.execPath, [path.join('tools', 'model-differential.mjs'), '--seed', '1', '--count', '50']),
+);
+
 step('check-levels --strict --mutate', () =>
   run('cargo', ['run', '-q', '--release', '--locked', '-p', 'stapelwerk-cli', '--', 'check-levels', '--strict', '--mutate', 'levels']),
 );

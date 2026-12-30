@@ -141,6 +141,7 @@ Der Kern hat rund 21 000 Zeilen Rust samt Tests. Die Zeitreise hält Schnappsch�
 - Über 200 Rust-Tests: Kodierungs- und ALU-Vektoren, ein zufälliges ALU-Modell, Golden Files für den Assembler, Rundreisen durch den Disassembler, kein Absturz bei kaputten Eingaben, die Zeitreise-Invariante über Hunderttausende Schritte, jeder Laufzeitfehler und jede Prüfmeldung. Die CI prüft zusätzlich alle 2³² Befehlswörter.
 - Über 90 Node-Tests: die WebAssembly-Schnittstelle (genaue Exportliste, keine Importe, Größengrenze), `vm.js` und die Logik der Oberfläche (vollständige Übersetzungen, Kontrast, Tastatur, Router, Fortschritt, Textformat).
 - Ein **Differenzialtest**: Erzeugte Programme laufen nativ und als WebAssembly, der Maschinenzustand wird alle 1000 Schritte verglichen (lokal 50 Programme, in der CI 300).
+- Eine **zweite CPU**, in JavaScript nur nach der [Spezifikation](docs/ISA.md) geschrieben, läuft neben der echten mit: jeder Opcode mit Zufalls- und Grenzwerten, dazu 50 erzeugte Programme, verglichen nach jedem einzelnen Schritt (`npm run check`).
 - Ein **Mutationstest** aller Levels: Jeder Befehl jeder Referenzlösung wird der Reihe nach gelöscht, und irgendein Test muss dann scheitern. Derzeit werden 550 von 550 Löschungen erkannt (12 als reine Optimierung markierte Zeilen sind ausgenommen).
 - **Browser-Tests** steuern Headless Chrome über das DevTools-Protokoll, ohne npm-Pakete: Levels nur mit der Tastatur spielen, fünf Bildschirmgrößen, Offline-Modus, Teilen-Links und XSS-Proben.
 
