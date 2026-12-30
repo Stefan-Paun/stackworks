@@ -45,7 +45,7 @@ the 1-based position in this list.
 - `fault.double_free` {addr} – `FREE` of a block that is already freed.
 - `fault.unknown_syscall` {n} – `sys n` with a number that is not a system call.
 - `fault.string_too_long` {addr} – The string of `WRITE_STR` at `addr` has more than 4096 bytes before its terminating 0.
-- `fault.output_limit` – The output tape already holds 8192 entries.
+- `fault.output_limit` – The call would put more than 8192 entries on the output tape.
 
 ## Run status (`run.*`)
 
