@@ -191,9 +191,12 @@ Code 15 is invalid. The disassembler always prints the first name (`jz`, not `je
   `fault.bad_jump_target {target}` (`jmp`, `j<cc>`, `call`, `jmp rs`, `call rs`) or
   `fault.bad_return_address {target}` (`ret`). A conditional jump that is not taken does not check
   its target. *Clarification:* `call` checks its target before the stack; `ret` checks the stack
-  (alignment, underflow) before the popped target.
+  (alignment, underflow) before the popped target. Targets are computed modulo 2³², so a jump to
+  below address 0 reports a large unsigned `target`.
 - **Instruction fetch:** `pc` outside the code region → `fault.exec_outside_code`; a zero word →
-  `fault.zero_instruction`; an invalid word → `fault.illegal_instruction {word}`.
+  `fault.zero_instruction`; an invalid word → `fault.illegal_instruction {word}`. *Clarification:*
+  a `pc` that is not a multiple of 4 (only possible by editing it in the debugger) also gives
+  `fault.exec_outside_code`.
 - **`halt`** (*clarification*): counts as one step and one cycle and sets status HALTED; `pc` stays
   on the `halt` word.
 - **Pseudo-instructions** (assembler only): `li rd, imm32` always produces exactly two words,
@@ -228,6 +231,9 @@ checks, performed on the value of `sp` before the instruction:
 |---|---|
 | `push`, `call` | `sp % 4 ≠ 0` → `fault.stack_misaligned {sp}`; else `sp − 4 < 0xD000` → `fault.stack_overflow {sp}`; else `sp > 0xF000` → `fault.stack_underflow {sp}` |
 | `pop`, `ret` | `sp % 4 ≠ 0` → `fault.stack_misaligned {sp}`; else `sp ≥ 0xF000` → `fault.stack_underflow {sp}`; else `sp < 0xD000` → `fault.stack_overflow {sp}` |
+
+*Clarification:* `sp − 4` is meant without wrap-around, so `push` and `call` with `sp = 0` give
+`fault.stack_overflow`.
 
 Ordinary `ld`/`st` through `fp` or `sp` are subject only to the segment rights.
 
@@ -328,7 +334,9 @@ after closing the input the same `sys` executes again.
 - `READ_CHAR` at the end of a closed text input returns −1 (0xFFFFFFFF) and is not a fault.
 - `WRITE_STR` writes one byte entry per character; the terminating 0 is not written. The string may
   have at most 4096 bytes before the 0; otherwise `fault.string_too_long {addr}` with the start
-  address. Every byte read is checked like an `ldb` (segment rights, heap checks).
+  address. Every byte read is checked like an `ldb` (segment rights, heap checks), also the one
+  after 4096 characters. These checks come before the one for space on the output tape
+  (`fault.output_limit`); an empty string needs no space.
 - `RAND` is Marsaglia's xorshift32 with shifts (13, 17, 5): `x ^= x << 13; x ^= x >> 17;
   x ^= x << 5`. The new state is stored and returned in r0. The initial state is the seed of the
   run (test `seed`, else level `seed`), or 0x9E3779B9 if that seed is 0.
@@ -346,6 +354,9 @@ starting at an 8-aligned address; the first round_up(n, 4) bytes are *allocated*
 span is *red zone*. First fit chooses the lowest 8-aligned address whose span consists only of free
 or freed granules. `FREE` marks the whole span *freed*.
 
+*Clarification* of the fill patterns: `ALLOC` writes 0xCD only to the *allocated* bytes and leaves
+the red zone as it was; `FREE` writes 0xDD to the whole span, red zone included.
+
 Level switch `heap_check`:
 
 - `strict` (default): every data access to a free, freed or red-zone granule faults:
@@ -354,7 +365,9 @@ Level switch `heap_check`:
   contains 0xDD…).
 
 Always active: `fault.invalid_free` (the address is not the start of a block) and
-`fault.double_free`.
+`fault.double_free`. *Clarification:* once a newer block covers the start of a freed block, that
+address is no longer the start of a block: `FREE` then gives `fault.invalid_free`, or frees the
+newer block if it starts at the same address.
 
 For tests the heap reports the number of live blocks (`expect_heap_empty`) and a list
 `{addr, size, live, alloc_pc}`.

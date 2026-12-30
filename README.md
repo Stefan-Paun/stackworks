@@ -141,6 +141,7 @@ The core is about 21 000 lines of Rust including its tests. Time travel keeps sn
 - Over 200 Rust tests: encoding vectors, ALU vectors and a random ALU model, assembler golden files, disassembly round trips, no panic on corrupted input, the time-travel invariant over hundreds of thousands of steps, every fault and every check message. CI also runs an exhaustive test over all 2³² instruction words.
 - Over 90 Node tests: the WebAssembly interface (exact export list, no imports, size limit), `vm.js`, and the interface logic (i18n completeness, contrast, keyboard, router, progress, markup).
 - A **differential test**: generated programs run natively and in WebAssembly, and the machine state is compared every 1000 steps (50 programs locally, 300 in CI).
+- A **second CPU**, written in JavaScript only from the [specification](docs/ISA.md), runs next to the real one: every opcode with random and edge values, and 50 generated programs compared after every single step (`npm run check`).
 - A **mutation test** of all levels: every instruction of every reference solution is deleted in turn, and some test must fail. Currently 550 of 550 deletions are caught (12 lines marked as pure optimisations are skipped).
 - **Browser tests** drive headless Chrome over the DevTools protocol, without npm packages: playing levels with the keyboard only, five screen sizes, offline mode, shared links and XSS probes.
 

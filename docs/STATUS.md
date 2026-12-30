@@ -33,6 +33,7 @@ browser view and chapter 8 with five Setzwerk levels. What is still open is list
 | `dist/wasm/stapelwerk.wasm` | 209 893 bytes (limit 300 KiB); with the Setzwerk compiler 266 756 bytes (260.5 KiB) |
 | Setzwerk (2026-11-17) | `cargo test --workspace` 237 passed, 0 failed, 3 ignored; `check-levels --strict --mutate levels/` 35 levels good (chapter 8: 27 of 27 statement deletions caught, 7 of them by the compiler); Node tests 98 passed; browser tests 25 passed (3 new in `setzwerk.test.mjs`) |
 | Differential native vs. WebAssembly | 50 programs locally (`npm run check`), 300 per CI run |
+| Core vs. model (2026-12-30) | a second machine written only from [ISA.md](ISA.md) (`test/model/machine.mjs`), compared after every step: 50 programs in `npm run check` (`tools/model-differential.mjs`), single instructions and edge cases in `npm test` |
 | Browser tests (`test/browser`) | headless Chrome over CDP: smoke, levels, keyboard-only play, debugger, five viewports, reduced motion, damaged storage, offline, sub-path, sandbox, XSS probes, share links |
 
 ## Development log
