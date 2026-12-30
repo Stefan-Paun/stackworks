@@ -92,6 +92,9 @@ test('model edge: pc and jump targets', () => {
 test('model edge: budget and seeds', () => {
   assert.equal(both('mul r0, r0\n halt', { budget: 3 }).status, STATUS.BUDGET_EXCEEDED);
   assert.equal(both('mul r0, r0\n halt', { budget: 4 }).status, HALTED);
+  // The budget is checked before the fetch: here the next word is 0, which would be a fault.
+  assert.equal(both('mul r0, r0', { budget: 3 }).status, STATUS.BUDGET_EXCEEDED);
+  assert.deepEqual(endOf(both('mul r0, r0', { budget: 4 })), ['zero_instruction', {}]);
   for (const seed of [0, 1, 0x80000000, 0xffffffff]) assert.equal(both('sys RAND\n sys RAND\n sys RAND\n halt', { seed }).status, HALTED);
 });
 
@@ -191,6 +194,17 @@ test('model: deliberate errors in the model are found', () => {
   assert.match(report(wrong(['stb'], (m) => { m.memory[0x4322] = 1; })), /memory at 0x4322: core 0x00, model 0x01/);
   assert.match(report(wrong(['sys'], (m, i) => { if (i.imm === 7) m.shadow[4] = 0; })), /heap shadow at granule 0x8010: core 0x02, model 0x00/);
   assert.match(report(wrong(['sys'], (m, i) => { if (i.imm === 2) m.output[0].value ^= 1; })), /: sys WRITE_INT .*\n {2}output\[0\]: core 0\//);
+  assert.match(report(wrong(['pop'], (m) => { m.pc += 4; })), /: pop r2 .*\n {2}pc: core/);
+  assert.match(report(wrong(['pop'], (m) => { m.steps += 1; })), /: pop r2 .*\n {2}steps: core/);
+  assert.match(report(wrong(['sys'], (m, i) => { if (i.imm === 2) m.output.pop(); })), /: sys WRITE_INT .*\n {2}output length: core 1, model 0/);
+  assert.match(report(wrong(['sys'], (m, i) => { if (i.imm === 7) m.blocks.clear(); })), /heap blocks: core \[\{"addr":32768,"size":12,"live":false\}\], model \[\]/);
+  assert.match(report(class extends ModelMachine {
+    step() {
+      const status = super.step();
+      if (this.fault) this.fault.args = { extra: 1 };
+      return status;
+    }
+  }), /: div r1, r1, r3 .*\n {2}fault: core fault\.div_zero \{\} .*model fault\.div_zero \{"extra":1\}/);
   assert.match(report(class extends ModelMachine {
     fetch() {
       const i = super.fetch();

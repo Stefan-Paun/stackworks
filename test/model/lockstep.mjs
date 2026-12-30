@@ -111,14 +111,15 @@ function firstDifference(what, a, b, describe) {
   return [`${what} at ${describe(i)}: core ${hex(a[i], 2)}, model ${hex(b[i], 2)}`];
 }
 
-/** Differences in the 64 KiB of memory, the heap shadow and the list of live heap blocks. */
+/** Differences in the 64 KiB of memory, the heap shadow and the list of heap blocks, freed ones included. */
 export function compareMemory({ core, model }) {
-  const live = core.heap().filter((b) => b.live).map(({ addr, size }) => ({ addr, size })).sort((x, y) => x.addr - y.addr);
-  const blocks = [JSON.stringify(live), JSON.stringify(model.liveBlocks())];
+  // Only addr, size and live: the core also lists the source line of the ALLOC, unknown to the model.
+  const list = (all) => JSON.stringify(all.map(({ addr, size, live }) => ({ addr, size, live })).sort((x, y) => x.addr - y.addr));
+  const blocks = [list(core.heap()), list([...model.blocks.values()])];
   return [
     ...firstDifference('memory', core.memory(), model.memory, (i) => hex(i, 4)),
     ...firstDifference('heap shadow', core.shadow(), model.shadow, (i) => `granule ${hex(0x8000 + 4 * i, 4)}`),
-    ...(blocks[0] === blocks[1] ? [] : [`live heap blocks: core ${blocks[0]}, model ${blocks[1]}`]),
+    ...(blocks[0] === blocks[1] ? [] : [`heap blocks: core ${blocks[0]}, model ${blocks[1]}`]),
   ];
 }
 

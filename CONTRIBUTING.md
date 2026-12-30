@@ -50,7 +50,8 @@ web/           the site: index.html, css/, js/ (vm.js is the only WebAssembly mo
 levels/        30 .lvl files and manifest.txt (playing order and chapters)
 docs/          the specification: ISA, ABI, LEVELS, ERRORS, CURRICULUM, TO-REAL-CPUS
 tests/         shared test data: assembler golden files, ALU vectors
-test/          Node tests (unit, wasm, site) and browser tests
+test/          Node tests (unit, wasm, site) and browser tests; test/model/ is a second machine
+               written only from docs/ISA.md, compared with the core (do not copy core code into it)
 tools/         build, serve, test, check and differential test scripts (plain Node)
 ```
 

@@ -12,7 +12,7 @@
 //
 // Exit code: 0 = agree, 1 = a difference (the first one is printed with program, step,
 // instruction and both states), 2 = the test could not run.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runBoth, startBoth } from '../test/model/lockstep.mjs';
@@ -51,16 +51,18 @@ function parseEntries(text) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const dir = opts.dir ? path.resolve(opts.dir) : path.join(ROOT, 'target', 'fuzz-model');
+  const digestsFile = path.join(dir, 'digests.txt');
   if (!opts.dir) {
+    rmSync(digestsFile, { force: true }); // never compare the programs of an older run by mistake
     console.log(`model: fuzz-gen --seed ${opts.seed} --count ${opts.count}`);
     const code = run('cargo', ['run', '-q', '--release', '--locked', '-p', 'stapelwerk-cli', '--', 'fuzz-gen', '--seed', String(opts.seed), '--count', String(opts.count), '--out', dir]);
     if (code === 127) throw new Error(cargoHint());
     if (code !== 0) throw new Error(`fuzz-gen failed (exit code ${code})`);
   }
-  const digestsFile = path.join(dir, 'digests.txt');
   if (!existsSync(digestsFile)) throw new Error(`${digestsFile} missing; run stapelwerk fuzz-gen first`);
   const entries = parseEntries(readFileSync(digestsFile, 'utf8'));
   if (entries.length === 0) throw new Error('digests.txt lists no programs');
+  if (!opts.dir && entries.length !== opts.count) throw new Error(`digests.txt lists ${entries.length} program(s) instead of ${opts.count}`);
 
   const { loadVm } = await import(pathToFileURL(path.join(ROOT, 'web', 'js', 'vm.js')).href);
   const wasm = wasmPath();
@@ -71,9 +73,15 @@ async function main() {
   let steps = 0;
   const t0 = performance.now();
   for (const { file, seed, budget } of entries) {
-    const pair = startBoth(vm, readFileSync(path.join(dir, file), 'utf8'), { seed, budget });
-    const result = runBoth(pair);
-    pair.free();
+    let result;
+    try {
+      const pair = startBoth(vm, readFileSync(path.join(dir, file), 'utf8'), { seed, budget });
+      result = runBoth(pair);
+      pair.free();
+    } catch (err) {
+      // Also a panic of the core, which vm.js reports as "internal error".
+      throw new Error(`${file}: ${err?.message ?? err}`, { cause: err });
+    }
     if (result.problem) {
       console.error(`model: core and model differ in ${file}, ${result.problem}`);
       process.exit(1);
@@ -81,6 +89,7 @@ async function main() {
     steps += result.steps;
     byStatus.set(result.status, (byStatus.get(result.status) ?? 0) + 1);
   }
+  if (steps === 0) throw new Error('no program ran a single step, so nothing was compared');
   const statuses = [...byStatus].sort((a, b) => a[0] - b[0]).map(([s, n]) => `${n}× status ${s}`).join(', ');
   console.log(`model: ${steps} steps compared in ${(performance.now() - t0).toFixed(0)} ms (${statuses})`);
   console.log('model: core and model agree');
