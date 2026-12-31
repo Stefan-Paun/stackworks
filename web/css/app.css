@@ -527,6 +527,11 @@ html[data-view='level'] body, html[data-view='sandbox'] body { overflow: hidden;
 
 /* ------------------------------------------------------------ registers */
 .pane-regs { flex: none; }
+/* Two lines are reserved, so the registers below stay put while stepping (only a very long
+   label name needs a third). */
+.next-instr { margin: 0; padding: var(--s1) var(--s4); min-height: calc(2 * 1.4em + 2 * var(--s1)); font-size: var(--fs-s); line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; border-bottom: var(--w1) solid var(--rule-faint); }
+.next-label { color: var(--ink-3); }
+.next-link { font-weight: 600; margin-right: var(--s1); }
 .regs { padding: var(--s1) var(--s4) 0; }
 .reg-group + .reg-group { margin-top: var(--s2); }
 .reg-group-head { font-size: var(--fs-xs); color: var(--ink-3); padding: 2px 0; border-bottom: var(--w1) solid var(--rule-faint); }
@@ -713,6 +718,21 @@ input.reg-input { width: 100%; height: 22px; min-height: 22px; text-align: right
 .manual-tab .prose h3 { font-size: var(--fs-l); margin-top: var(--s2); }
 .manual-tab .prose { font-size: var(--fs-s); }
 
+/* instruction list */
+.isa-search { position: sticky; top: var(--appbar-h); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); padding: var(--s2) 0; background: var(--paper); border-bottom: var(--w1) solid var(--rule-mid); }
+.manual-tab .isa-search { top: calc(-1 * var(--s3)); }
+.isa-search .field-inline { margin: 0; flex: 0 1 320px; }
+.isa-filter { flex: 1; min-width: 0; font-weight: 400; }
+.isa-count { font-size: var(--fs-s); color: var(--ink-2); }
+.isa-entry { padding: var(--s3) 0; border-bottom: var(--w1) solid var(--rule-faint); }
+.isa-entry > * + * { margin-top: var(--s2); }
+.isa-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
+.isa-list .isa-head > :first-child { margin: 0; }
+.isa-cycles { margin-left: auto; }
+.isa-facts { font-size: var(--fs-s); color: var(--ink-2); }
+.isa-list .isa-forms { list-style: none; padding: 0; }
+.isa-forms li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s3); }
+
 /* ------------------------------------------------------------ result */
 .result { display: grid; gap: var(--s4); }
 .result-head { display: flex; gap: var(--s4); align-items: center; }
@@ -864,7 +884,7 @@ input.reg-input { width: 100%; height: 22px; min-height: 22px; text-align: right
   .page-manual > * { min-width: 0; }
   html[data-view='level'], html[data-view='sandbox'] { --appbar-h: 48px; }
   html[data-view='level'] .mainnav, html[data-view='sandbox'] .mainnav, html[data-view='setzwerk'] .mainnav { display: none; }
-  .toc { position: static; }
+  .toc, .page-manual .isa-search { position: static; }
   .toc ol { display: flex; flex-wrap: wrap; border-left: 0; gap: var(--s1); }
   .toc a { border: var(--w1) solid var(--rule-faint); border-radius: var(--radius); margin: 0; padding: 4px var(--s2); font-size: var(--fs-s); }
   .toc a[aria-current='page'] { border-color: var(--blue); }

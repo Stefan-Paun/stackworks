@@ -23,12 +23,14 @@ const GROUPS = [
   { key: 'regs.pointers', regs: [8, 9] },
 ];
 
-export function createRegisters({ t, onSetReg, onBackToChange }) {
+/** `below` is an optional node between the title and the registers. */
+export function createRegisters({ t, onSetReg, onBackToChange, below = null }) {
   const note = el('span', { class: 'pane-note mono' });
   const list = el('div', { class: 'regs' });
   const flagsBox = el('div', { class: 'flags', role: 'group', 'aria-label': t('regs.flags') });
   const node = el('section', { class: 'pane pane-regs', 'aria-labelledby': 'h-regs' },
     el('header', { class: 'pane-head' }, el('h2', { id: 'h-regs' }, t('regs.title')), note),
+    below,
     list,
     el('div', { class: 'flags-row' }, el('h3', { class: 'sub-head' }, t('regs.flags')), flagsBox));
 

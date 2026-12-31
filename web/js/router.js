@@ -1,7 +1,7 @@
 // Hash routes, language neutral:
 //   #/                 level select
 //   #/level/<id>       workspace
-//   #/manual[/<topic>] manual
+//   #/manual[/<topic>] manual (#/manual/befehlsliste?op=<mnemonic>: one instruction)
 //   #/sandbox[?code=…] sandbox
 //   #/setzwerk[?code=…] Setzwerk (compiler view, a sandbox for the language)
 //   #/about            about, privacy, progress

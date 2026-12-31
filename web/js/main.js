@@ -56,7 +56,7 @@ function currentTheme() {
 async function boot() {
   const storage = safeStorage();
   try { applyTheme(storage?.getItem(THEME_KEY)); } catch { /* ignore */ }
-  const dict = (await import(`./texts/${lang}.js`)).default;
+  const [dict, isaTexts] = (await Promise.all([import(`./texts/${lang}.js`), import(`./texts/isa-${lang}.js`)])).map((m) => m.default);
   const i18n = createI18n(lang, dict);
   const { t } = i18n;
   const main = document.getElementById('main');
@@ -77,7 +77,7 @@ async function boot() {
   const store = createStore({ route: null });
   let announceTimer = 0;
   const app = {
-    t, lang, i18n, vm, base, progress, store,
+    t, lang, i18n, isaTexts, vm, base, progress, store,
     levels: createLevelClient(vm, { base }),
     announce(text) {
       clearTimeout(announceTimer);
@@ -167,7 +167,7 @@ async function boot() {
         view = await renderWorkspace(app, { sandbox: true, setz: true, initialCode });
         title = t('setz.title');
         if (code && initialCode === null) app.announce(t('sandbox.badLink'));
-      } else if (route.name === 'manual') { view = { node: renderManualPage(app, route.params.topic) }; title = t('nav.manual'); }
+      } else if (route.name === 'manual') { view = { node: renderManualPage(app, route.params.topic, route.query.get('op')) }; title = t('nav.manual'); }
       else if (route.name === 'about') { view = { node: renderAbout(app) }; title = t('about.title'); }
     } catch (err) {
       console.error(err);

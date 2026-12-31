@@ -142,6 +142,10 @@ export default {
   'regs.title': 'Registers',
   'regs.flags': 'Flags',
   'regs.pcNote': 'pc {pc} · line {line}',
+  'regs.next': 'Next:',
+  'regs.nextIdle': 'The next instruction appears here as soon as the program is paused.',
+  'regs.nextInvalid': 'is no instruction. Is a halt missing before it?',
+  'regs.nextOpen': 'Look it up in the instruction list',
   'regs.callerSaved': 'r0–r3 · caller-saved',
   'regs.calleeSaved': 'r4–r7 · callee-saved',
   'regs.pointers': 'Frame and stack pointer',
@@ -323,7 +327,46 @@ The **PC** (program counter) points at the next instruction. You cannot write it
 - Jumps: \`jmp jz jnz jlt jge jle jgt jb jae jbe ja js jns jo jno\`
 - Other: \`sys\`, \`nop\`, \`halt\`
 
-Cycles: most instructions 1, memory and stack 2, \`mul\` 3, division 8, \`sys\` 4.`,
+Cycles: most instructions 1, memory and stack 2, \`mul\` 3, division 8, \`sys\` 4.
+
+What every single instruction does, with an example, is in the [instruction list](manual:befehlsliste).`,
+
+  'manual.befehlsliste.title': 'Instruction list',
+  'manual.befehlsliste.body': `Every instruction of the machine. Opcode, cycles and flags come from the same table the CPU works by.
+
+In the syntax, \`rd\` is the target register; \`rs\`, \`rs1\` and \`rs2\` are read. \`simm16\` is a signed number, \`uimm16\` an unsigned one, \`sh\` a shift width, \`[m]\` a memory address and \`L\` a label. For short forms see [Instructions](manual:befehle).`,
+  'isa.filter': 'Search',
+  'isa.filterHint': 'e.g. jz or signed',
+  'isa.count': '{count} of {total} instructions',
+  'isa.none': 'No instruction matches “{query}”.',
+  'isa.group.move': 'Moving data',
+  'isa.group.arith': 'Arithmetic',
+  'isa.group.bits': 'Bits',
+  'isa.group.jump': 'Comparing and jumping',
+  'isa.group.memory': 'Memory',
+  'isa.group.stack': 'Stack and calls',
+  'isa.group.other': 'Other',
+  'isa.alias': 'also {names}',
+  'isa.cycles': '{count} cycles',
+  'isa.cycles.one': '{count} cycle',
+  'isa.format': 'format {name}',
+  'isa.imm.s16': 'number {min} to {max}',
+  'isa.imm.u16': 'number {min} to {max}',
+  'isa.imm.sh': 'width {min} to {max}',
+  'isa.imm.sys': 'name or number {min} to {max}',
+  'isa.imm.mem': '[register ± number] or [address]',
+  'isa.imm.rel20': 'label or address',
+  'isa.or': 'or',
+  'isa.and': 'and',
+  'isa.when': 'Jumps if {when}.',
+  'isa.flags.none': 'Flags stay unchanged.',
+  'isa.flags.add': 'Flags: Z and N from the result, C = carry out of bit 31, V = signed overflow.',
+  'isa.flags.sub': 'Flags: Z and N from the result, C = borrow (first value smaller, unsigned), V = signed overflow.',
+  'isa.flags.mul': 'Flags: Z and N from the result; C = 1 if the product does not fit into 32 bits unsigned; V = 1 if it does not fit signed.',
+  'isa.flags.div': 'Flags: Z and N from the result, C = 0, V = 1 only for −2147483648 / −1.',
+  'isa.flags.logic': 'Flags: Z and N from the result, C = 0, V = 0.',
+  'isa.flags.shift': 'Flags: Z and N from the result, C = last bit shifted out (0 for width 0), V = 0.',
+  'isa.regTarget': 'the address in {reg}',
 
   'manual.flags.title': 'Flags',
   'manual.flags.body': `Arithmetic sets four **flags**:
