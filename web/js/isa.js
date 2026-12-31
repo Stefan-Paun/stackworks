@@ -26,7 +26,8 @@ export function isaEntry(name) {
 /**
  * Mnemonics that match a filter text. A mnemonic or alias (`je`) finds what starts with it and
  * nothing else, so `and` or `not` are instructions, not words. Anything else also searches the
- * descriptions and the group title (`titleOf`): all words must occur; words of one or two letters only as whole words (`li`).
+ * descriptions and the group title (`titleOf`): all words must occur; words of one or two
+ * letters only as whole words (`li`).
  */
 export function filterIsa(query, texts, titleOf = () => '') {
   const q = String(query ?? '').trim().toLowerCase();
