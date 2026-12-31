@@ -46,6 +46,15 @@ step('isa-table matches docs/isa-table.md', () => {
     : { ok: false, note: 'stale; run: cargo run -q -p stapelwerk-cli -- isa-table > docs/isa-table.md' };
 });
 
+step('isa-js matches web/js/isa-data.js', () => {
+  const r = capture('cargo', ['run', '-q', '--locked', '-p', 'stapelwerk-cli', '--', 'isa-js']);
+  if (r.code !== 0) return { ok: false, note: r.stderr.trim() || `exit code ${r.code}` };
+  const data = readFileSync(path.join(ROOT, 'web', 'js', 'isa-data.js'), 'utf8');
+  return r.stdout === data
+    ? { ok: true }
+    : { ok: false, note: 'stale; run: cargo run -q -p stapelwerk-cli -- isa-js > web/js/isa-data.js' };
+});
+
 step('zero third-party crates (Cargo.lock)', () => {
   const lock = readFileSync(path.join(ROOT, 'Cargo.lock'), 'utf8');
   const n = lock.split('\n').filter((l) => l.startsWith('source = ')).length;

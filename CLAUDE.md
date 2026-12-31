@@ -10,7 +10,7 @@ Assembly puzzle game in the browser: a 32-bit teaching CPU in Rust (zero third-p
 - `npm run test:browser`: headless Chrome over CDP (`CHROME_PATH` if not found).
 - `npm run check`: everything CI runs, with a summary. Check the exit code.
 - Levels: `cargo run -p stapelwerk-cli -- check-levels --strict --mutate levels/`; one program against a level: `cargo run -q -p stapelwerk-cli -- run prog.s --level levels/<id>.lvl [--test NAME] [--trace]`.
-- After changing `crates/core/src/isa.rs`: `cargo run -q -p stapelwerk-cli -- isa-table > docs/isa-table.md`.
+- After changing `crates/core/src/isa.rs`: `cargo run -q -p stapelwerk-cli -- isa-table > docs/isa-table.md` and `cargo run -q -p stapelwerk-cli -- isa-js > web/js/isa-data.js`.
 - On small machines: `export CARGO_BUILD_JOBS=2`. The exhaustive 2³² test is `#[ignore]` and runs only in CI.
 
 ## Where the contract is

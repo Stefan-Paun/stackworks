@@ -6,6 +6,7 @@
 mod args;
 mod compile_cmd;
 mod fuzz;
+mod isa_js;
 mod levels_cmds;
 mod messages;
 mod program_cmds;
@@ -90,6 +91,14 @@ const COMMANDS: &[CommandSpec] = &[
         max_positional: 0,
     },
     CommandSpec {
+        name: "isa-js",
+        usage: "isa-js",
+        about: "Print the instruction data of the in-game reference (web/js/isa-data.js).",
+        options: &[],
+        min_positional: 0,
+        max_positional: 0,
+    },
+    CommandSpec {
         name: "fuzz-gen",
         usage: "fuzz-gen --seed S --count N --out <dir>",
         about: "Generate random programs and digests for the differential test.",
@@ -147,6 +156,10 @@ fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     };
     match spec.name {
         "isa-table" => match out.write_all(stapelwerk_core::isa::isa_table_markdown().as_bytes()) {
+            Ok(()) => 0,
+            Err(_) => 1,
+        },
+        "isa-js" => match out.write_all(isa_js::isa_js().as_bytes()) {
             Ok(()) => 0,
             Err(_) => 1,
         },
