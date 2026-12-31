@@ -197,6 +197,7 @@ line's comment.
 | `check-levels [--strict] [--mutate] <dir\|file>` | check level files (see above) |
 | `pack-levels <dir> <target-dir>` | pack levels for the web build |
 | `isa-table` | print the generated instruction table; CI compares it with [isa-table.md](isa-table.md) |
+| `isa-js` | print the instruction data of the in-game reference; a test compares it with `web/js/isa-data.js` |
 | `fuzz-gen --seed S --count N --out <dir>` | generate random programs plus `digests.txt` for the native-vs-WebAssembly differential test |
 
 `asm -o` writes a small image: the 8 bytes `STPWIMG1`, the text length and the data length in bytes

@@ -112,7 +112,7 @@ Eine Lehr-CPU, eigens für dieses Spiel entworfen, klein genug für einen Nachmi
 | stack | `0xD000`–`0xEFFF` | lesen, schreiben, wächst von `0xF000` nach unten |
 | screen | `0xF000`–`0xFFFF` | lesen, schreiben |
 
-Die vollständige Spezifikation (englisch): [docs/ISA.md](docs/ISA.md) und die erzeugte [Befehlstabelle](docs/isa-table.md). Der Vergleich mit echten Prozessoren (Register, Aufrufkonventionen, Flags, Sonderfälle): [docs/TO-REAL-CPUS.md](docs/TO-REAL-CPUS.md).
+Die vollständige Spezifikation (englisch): [docs/ISA.md](docs/ISA.md) und die erzeugte [Befehlstabelle](docs/isa-table.md); im Handbuch des Spiels stehen dieselben Befehle mit Erklärung und Beispiel zum Durchsuchen unter „Befehlsliste“. Der Vergleich mit echten Prozessoren (Register, Aufrufkonventionen, Flags, Sonderfälle): [docs/TO-REAL-CPUS.md](docs/TO-REAL-CPUS.md).
 
 ## Wie es funktioniert
 

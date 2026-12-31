@@ -112,7 +112,7 @@ A teaching CPU designed for this game, small enough to understand in an afternoo
 | stack | `0xD000`–`0xEFFF` | read, write, grows down from `0xF000` |
 | screen | `0xF000`–`0xFFFF` | read, write |
 
-Full specification: [docs/ISA.md](docs/ISA.md) and the generated [instruction table](docs/isa-table.md). How it maps to real processors (registers, calling conventions, flags, corner cases): [docs/TO-REAL-CPUS.md](docs/TO-REAL-CPUS.md).
+Full specification: [docs/ISA.md](docs/ISA.md) and the generated [instruction table](docs/isa-table.md); the game's manual has the same instructions with explanations and examples, searchable, under "Instruction list". How it maps to real processors (registers, calling conventions, flags, corner cases): [docs/TO-REAL-CPUS.md](docs/TO-REAL-CPUS.md).
 
 ## How it works
 

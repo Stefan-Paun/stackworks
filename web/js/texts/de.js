@@ -143,6 +143,10 @@ export default {
   'regs.title': 'Register',
   'regs.flags': 'Flags',
   'regs.pcNote': 'pc {pc} · Zeile {line}',
+  'regs.next': 'Als Nächstes:',
+  'regs.nextIdle': 'Hier steht der nächste Befehl, solange das Programm pausiert.',
+  'regs.nextInvalid': 'ist kein Befehl. Fehlt davor ein halt?',
+  'regs.nextOpen': 'In der Befehlsliste nachschlagen',
   'regs.callerSaved': 'r0–r3 · Aufrufer sichert',
   'regs.calleeSaved': 'r4–r7 · Aufgerufener sichert',
   'regs.pointers': 'Rahmen- und Stackzeiger',
@@ -324,7 +328,46 @@ Der **PC** (Programmzähler) zeigt auf den nächsten Befehl. Du kannst ihn nicht
 - Sprünge: \`jmp jz jnz jlt jge jle jgt jb jae jbe ja js jns jo jno\`
 - Sonst: \`sys\`, \`nop\`, \`halt\`
 
-Zyklen: die meisten Befehle 1, Speicher und Stack 2, \`mul\` 3, Division 8, \`sys\` 4.`,
+Zyklen: die meisten Befehle 1, Speicher und Stack 2, \`mul\` 3, Division 8, \`sys\` 4.
+
+Was jeder einzelne Befehl tut, mit Beispiel, steht in der [Befehlsliste](handbuch:befehlsliste).`,
+
+  'manual.befehlsliste.title': 'Befehlsliste',
+  'manual.befehlsliste.body': `Alle Befehle der Maschine. Die Angaben zu Opcode, Zyklen und Flags kommen aus derselben Tabelle, nach der die CPU arbeitet.
+
+In der Schreibweise ist \`rd\` das Zielregister, \`rs\`, \`rs1\` und \`rs2\` werden gelesen. \`simm16\` ist eine Zahl mit Vorzeichen, \`uimm16\` eine ohne, \`sh\` eine Schiebeweite, \`[m]\` eine Speicheradresse und \`L\` ein Label. Mehr zu Kurzformen steht unter [Befehle](handbuch:befehle).`,
+  'isa.filter': 'Suchen',
+  'isa.filterHint': 'z. B. jz oder Vorzeichen',
+  'isa.count': '{count} von {total} Befehlen',
+  'isa.none': 'Kein Befehl passt zu „{query}“.',
+  'isa.group.move': 'Daten bewegen',
+  'isa.group.arith': 'Rechnen',
+  'isa.group.bits': 'Bits',
+  'isa.group.jump': 'Vergleichen und springen',
+  'isa.group.memory': 'Speicher',
+  'isa.group.stack': 'Stack und Aufrufe',
+  'isa.group.other': 'Sonstiges',
+  'isa.alias': 'auch {names}',
+  'isa.cycles': '{count} Zyklen',
+  'isa.cycles.one': '{count} Zyklus',
+  'isa.format': 'Format {name}',
+  'isa.imm.s16': 'Zahl {min} bis {max}',
+  'isa.imm.u16': 'Zahl {min} bis {max}',
+  'isa.imm.sh': 'Weite {min} bis {max}',
+  'isa.imm.sys': 'Name oder Nummer {min} bis {max}',
+  'isa.imm.mem': '[Register ± Zahl] oder [Adresse]',
+  'isa.imm.rel20': 'Label oder Adresse',
+  'isa.or': 'oder',
+  'isa.and': 'und',
+  'isa.when': 'Springt bei {when}.',
+  'isa.flags.none': 'Flags bleiben unverändert.',
+  'isa.flags.add': 'Flags: Z und N nach dem Ergebnis, C = Übertrag aus Bit 31, V = Überlauf mit Vorzeichen.',
+  'isa.flags.sub': 'Flags: Z und N nach dem Ergebnis, C = geborgt (a < b ohne Vorzeichen; bei neg ist a = 0), V = Überlauf mit Vorzeichen.',
+  'isa.flags.mul': 'Flags: Z und N nach dem Ergebnis; C = 1, wenn das Produkt ohne Vorzeichen nicht in 32 Bit passt; V = 1, wenn es mit Vorzeichen nicht passt.',
+  'isa.flags.div': 'Flags: Z und N nach dem Ergebnis, C = 0, V = 1 nur bei −2147483648 / −1.',
+  'isa.flags.logic': 'Flags: Z und N nach dem Ergebnis, C = 0, V = 0.',
+  'isa.flags.shift': 'Flags: Z und N nach dem Ergebnis, C = zuletzt hinausgeschobenes Bit (0 bei Weite 0), V = 0.',
+  'isa.regTarget': 'der Adresse in {reg}',
 
   'manual.flags.title': 'Flags',
   'manual.flags.body': `Rechenbefehle setzen vier **Flags**:

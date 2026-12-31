@@ -9,6 +9,7 @@ import { el, mount, setText } from '../dom.js';
 import { icon } from '../icons.js';
 import { STATUS, STATUS_NAME, REG_NAMES, hex, signed } from '../machine.js';
 import { diffBytes } from '../hexdump.js';
+import { withLabel } from '../isa.js';
 import { renderMarkup } from '../markup.js';
 import { createEditor } from './editor.js';
 import { createRegisters } from './registers.js';
@@ -18,7 +19,8 @@ import { createConsole } from './console.js';
 import { createTests } from './tests.js';
 import { createHexdump } from './hexdump.js';
 import { createHeapmap } from './heapmap.js';
-import { createManualTab } from './manual.js';
+import { ISA_TOPIC, createManualTab } from './manual.js';
+import { createNextInstr } from './nextinstr.js';
 import { renderResult } from './result.js';
 import { createTabs } from './tabs.js';
 import { createSandboxPanel, SANDBOX_EXAMPLES, SETZ_EXAMPLES } from './sandbox.js';
@@ -104,6 +106,7 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     lineToAddr: new Map(),
     addrToLine: new Map(),
     labels: new Map(),
+    codeLabels: new Map(),
     afterCall: new Map(),
     trapAddr: null,
     hints: 0,
@@ -239,7 +242,8 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
       notice, editor.node);
 
   // State panes
-  const registers = createRegisters({ t, onSetReg: (r, v) => setReg(r, v), onBackToChange: (k, target) => backToChange(k, target) });
+  const nextInstr = createNextInstr({ t, texts: app.isaTexts, onOpen: (op) => openInstruction(op) });
+  const registers = createRegisters({ t, onSetReg: (r, v) => setReg(r, v), onBackToChange: (k, target) => backToChange(k, target), below: nextInstr.node });
   const stack = createStack({ t });
   const screen = createScreen({ t });
   const consoleView = createConsole({
@@ -251,7 +255,7 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
   });
   const hexdump = createHexdump({ t });
   const heapmap = createHeapmap({ t });
-  const manual = createManualTab({ t });
+  const manual = createManualTab({ t, isaTexts: app.isaTexts });
   const memTabs = createTabs({
     label: t('mem.tabs'),
     items: [
@@ -281,6 +285,13 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     root.dataset.mtab = id;
     for (const b of mobileTabs.children) b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false');
     refresh();
+  }
+
+  // The manual tab beside the machine, so that looking something up does not end the run.
+  function openInstruction(op) {
+    memTabs.select('manual');
+    setMobileTab('mem');
+    manual.show(ISA_TOPIC, op);
   }
 
   // ------------------------------------------------------------ task content
@@ -322,9 +333,11 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
       ui.addrToLine.set(e.a, e.l);
     }
     ui.labels.clear();
+    ui.codeLabels.clear();
     ui.afterCall.clear();
     ui.trapAddr = null;
     for (const s of session.symbols()) {
+      if (s.kind === 'code' && !ui.codeLabels.has(s.value)) ui.codeLabels.set(s.value, s.name);
       if (s.name === '__trap') ui.trapAddr = s.value;
       else if (!ui.labels.has(s.value)) ui.labels.set(s.value, s.name);
     }
@@ -729,6 +742,13 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     return ui.afterCall.get(a);
   }
 
+  // Disassembly at pc while the machine stands still before an instruction, otherwise null.
+  function nextInstrText(st, assembled) {
+    if (!assembled || ui.running || ![STATUS.PAUSED, STATUS.BREAKPOINT, STATUS.WAITING_INPUT].includes(st.status)) return null;
+    const text = session.disasm(st.pc, 1)[0]?.text;
+    return text === undefined ? null : withLabel(text, ui.codeLabels);
+  }
+
   function statusText() {
     const st = session.state();
     if (st.status === STATUS.NOT_ASSEMBLED || ui.assembledSource === null) return t('status.not_assembled');
@@ -807,6 +827,7 @@ export async function renderWorkspace(app, { levelId = null, sandbox = false, in
     }
     const editable = assembled && !ui.running && (st.status === STATUS.PAUSED || st.status === STATUS.BREAKPOINT);
     registers.update({ regs: st.regs, flags: st.flags, pc: st.pc, line, prevRegs: ui.prev?.regs, prevFlags: ui.prev?.flags, changedRegs: ui.changedRegs, quiet: ui.quietBytes, editable, canTravel: assembled && st.steps > 0 && !ui.running });
+    nextInstr.update(nextInstrText(st, assembled));
     const frames = assembled ? session.frames() : [];
     const mtab = root.dataset.mtab;
     const narrow = matchMedia('(max-width: 759px)').matches;

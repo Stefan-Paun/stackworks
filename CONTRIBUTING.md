@@ -33,6 +33,7 @@ The command-line tool (binary `stapelwerk`, run it with `cargo run -q -p stapelw
 | `check-levels [--strict] [--mutate] <dir\|file>` | check level files |
 | `pack-levels <dir> <target-dir>` | pack levels for the web build |
 | `isa-table` | print the generated instruction table |
+| `isa-js` | print the generated data of the in-game instruction list (`web/js/isa-data.js`) |
 | `fuzz-gen --seed S --count N --out <dir>` | generate programs for the native-vs-WebAssembly differential test |
 
 Details and exit codes: [docs/LEVELS.md](docs/LEVELS.md#command-line-tool).
@@ -91,7 +92,7 @@ Not a developer? Open a "Level idea" issue with the learning goal, the task and 
 - **No external requests.** No fonts, scripts, images or analytics from other servers. The Content-Security-Policy in `web/index.html` allows only the site's own files; keep it that way.
 - **Safe DOM.** No inline scripts or styles, no `innerHTML`: build nodes and set text with `textContent`/`setAttribute`. Level texts are a safe Markdown subset rendered into DOM nodes.
 - **The machine stays deterministic.** No floats, no clocks, no `HashMap`/`HashSet` in the core, and no panic from any player input. Code comments are in English.
-- **The specification changes only with a reason.** `docs/ISA.md`, `docs/ABI.md`, `docs/abi-exports.txt`, `docs/LEVELS.md` and `docs/ERRORS.md` are the contract between the core, the WebAssembly bridge, the interface and the levels. A change needs an explanation in the pull request and has to update the code and tests on every side. After changing `crates/core/src/isa.rs`, regenerate the table: `cargo run -q -p stapelwerk-cli -- isa-table > docs/isa-table.md`.
+- **The specification changes only with a reason.** `docs/ISA.md`, `docs/ABI.md`, `docs/abi-exports.txt`, `docs/LEVELS.md` and `docs/ERRORS.md` are the contract between the core, the WebAssembly bridge, the interface and the levels. A change needs an explanation in the pull request and has to update the code and tests on every side. After changing `crates/core/src/isa.rs`, regenerate the table and the data of the in-game instruction list: `cargo run -q -p stapelwerk-cli -- isa-table > docs/isa-table.md` and `cargo run -q -p stapelwerk-cli -- isa-js > web/js/isa-data.js`. A new mnemonic also needs a text in `web/js/texts/isa-de.js` and `isa-en.js`.
 - **Public repository.** No private paths, e-mail addresses, keys or screenshots with personal data. `npm run check` looks for paths and e-mail-like text.
 
 ## Commits and pull requests
