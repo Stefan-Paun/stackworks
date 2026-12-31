@@ -28,17 +28,28 @@ export function createManualTab({ t, isaTexts }) {
     list = topic === ISA_TOPIC ? createIsaList({ t, texts: isaTexts, headingLevel: 4 }) : null;
     mount(body, topicContent(t, topic, 3, list));
   }
+  // Links between topics stay inside the tab: leaving the workspace would end the run.
+  body.addEventListener('click', (ev) => {
+    const topicId = /^#\/manual\/([a-z0-9-]+)$/.exec(ev.target.closest?.('a')?.getAttribute('href') ?? '')?.[1];
+    if (!MANUAL_TOPICS.includes(topicId) || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    show(topicId);
+    const heading = body.querySelector('h3');
+    heading.tabIndex = -1;
+    heading.focus();
+  });
+  /** Opens a topic; for the instruction list, `op` narrows it to one instruction. */
+  function show(id, op = null) {
+    if (!MANUAL_TOPICS.includes(id)) return;
+    topic = id;
+    select.value = id;
+    render();
+    if (op) list?.show(op);
+  }
   render();
   return {
     node,
-    /** Opens a topic; for the instruction list, `op` narrows it to one instruction. */
-    show(id, op = null) {
-      if (!MANUAL_TOPICS.includes(id)) return;
-      topic = id;
-      select.value = id;
-      render();
-      if (op) list?.show(op);
-    },
+    show,
   };
 }
 

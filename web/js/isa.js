@@ -26,16 +26,16 @@ export function isaEntry(name) {
 /**
  * Mnemonics that match a filter text. A mnemonic or alias (`je`) finds what starts with it and
  * nothing else, so `and` or `not` are instructions, not words. Anything else also searches the
- * descriptions: all words must occur; words of one or two letters only as whole words (`li`).
+ * descriptions and the group title (`titleOf`): all words must occur; words of one or two letters only as whole words (`li`).
  */
-export function filterIsa(query, texts) {
+export function filterIsa(query, texts, titleOf = () => '') {
   const q = String(query ?? '').trim().toLowerCase();
   const names = (e) => [e.mnemonic, ...e.aliases];
   if (q === '') return new Set(ISA.map((e) => e.mnemonic));
   const byName = ISA.filter((e) => names(e).some((n) => n.startsWith(q)));
   const words = q.split(/\s+/);
   const byText = BY_NAME.has(q) ? [] : ISA.filter((e) => {
-    const text = (texts[e.mnemonic]?.text ?? '').replace(LINK, '$1').toLowerCase();
+    const text = `${titleOf(e.mnemonic)} ${texts[e.mnemonic]?.text ?? ''}`.replace(LINK, '$1').toLowerCase();
     const parts = new Set(text.split(/[^\p{L}\p{N}]+/u));
     return words.every((w) => (w.length < 3 ? parts.has(w) : text.includes(w)));
   });

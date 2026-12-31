@@ -11,7 +11,7 @@ export default {
     example: ['mov r1, 42  ; r1 = 42', 'mov r2, r1  ; r2 = 42'],
   },
   movhi: {
-    text: 'Setzt die oberen 16 Bit eines Registers, die unteren 16 Bit bleiben. Mit `mov` davor entsteht so jede 32-Bit-Zahl. Genau das macht `li`.',
+    text: 'Setzt die oberen 16 Bit eines Registers, die unteren 16 Bit bleiben. Mit `mov` davor entsteht so jede 32-Bit-Zahl, genau das macht `li`.',
     line: 'obere 16 Bit von {0} = {1}, untere bleiben',
     example: ['mov r1, 16   ; r1 = 16', 'movhi r1, 1  ; r1 = 65552'],
   },
@@ -46,12 +46,12 @@ export default {
     example: ['mov r1, -1      ; 4294967295', 'divu r2, r1, 2  ; r2 = 2147483647'],
   },
   rem: {
-    text: 'Rest der Division mit Vorzeichen. Der Rest hat das Vorzeichen des ersten Werts: Bei −7 durch 2 bleibt −1. Eine Division durch 0 stoppt das Programm mit einem Fehler.',
+    text: 'Rest der Division mit Vorzeichen; er hat das Vorzeichen des ersten Werts: Bei −7 durch 2 bleibt −1. Eine Division durch 0 stoppt das Programm mit einem Fehler.',
     line: '{0} = Rest von {1} / {2}, mit Vorzeichen',
     example: ['mov r1, -7     ; r1 = -7', 'rem r2, r1, 2  ; r2 = -1'],
   },
   remu: {
-    text: 'Rest der Division ohne Vorzeichen. Mit dem Rest durch n bleibt eine Zahl im Bereich 0 bis n − 1. Eine Division durch 0 stoppt das Programm mit einem Fehler.',
+    text: 'Rest der Division ohne Vorzeichen; der Rest durch n liegt immer zwischen 0 und n − 1. Eine Division durch 0 stoppt das Programm mit einem Fehler.',
     line: '{0} = Rest von {1} / {2}, ohne Vorzeichen',
     example: ['mov r1, 17      ; r1 = 17', 'remu r2, r1, 5  ; r2 = 2'],
   },
@@ -81,12 +81,12 @@ export default {
     example: ['mov r1, 0   ; r1 = 0', 'not r2, r1  ; r2 = -1'],
   },
   shl: {
-    text: 'Schiebt alle Bits nach links, rechts kommen Nullen nach. Um n Bits heißt: mal 2ⁿ (modulo 2³²). Steht die Weite in einem Register, zählen nur seine untersten 5 Bits.',
+    text: 'Schiebt alle Bits nach links, rechts kommen Nullen nach: Um n Bits heißt mal 2ⁿ (modulo 2³²). Steht die Weite in einem Register, zählen nur seine untersten 5 Bits.',
     line: '{0} = {1} um {2} Bits nach links geschoben',
     example: ['mov r1, 3      ; r1 = 3', 'shl r2, r1, 4  ; r2 = 48'],
   },
   shr: {
-    text: 'Schiebt alle Bits nach rechts, links kommen Nullen nach. Um n Bits heißt: ohne Vorzeichen durch 2ⁿ, abgerundet. Für negative Zahlen nimmst du `sar`.',
+    text: 'Schiebt alle Bits nach rechts, links kommen Nullen nach: Um n Bits heißt ohne Vorzeichen durch 2ⁿ, abgerundet. Für negative Zahlen nimmst du `sar`.',
     line: '{0} = {1} um {2} Bits nach rechts, links Nullen',
     example: ['mov r1, 40     ; r1 = 40', 'shr r2, r1, 3  ; r2 = 5'],
   },
@@ -146,7 +146,7 @@ export default {
     example: ['oben:  cmp r1, r2', '       jb oben     ; wenn r1 < r2'],
   },
   jae: {
-    text: 'Springt nach `cmp a, b`, wenn a ≥ b ist, ohne Vorzeichen: −1 zählt als 4294967295. So prüft ein einziger Vergleich mit der Grenze auch auf negative Werte. Mit Vorzeichen nimmst du `jge`.',
+    text: 'Springt nach `cmp a, b`, wenn a ≥ b ist, ohne Vorzeichen: −1 zählt als 4294967295, ein Vergleich mit der Grenze fängt also auch negative Werte. Mit Vorzeichen nimmst du `jge`.',
     line: 'springt zu {target}, wenn a ≥ b (ohne Vorzeichen)',
     example: ['oben:  cmp r1, 64', '       jae oben    ; r1 nicht in 0 bis 63'],
   },
@@ -161,12 +161,12 @@ export default {
     example: ['oben:  cmp r1, r2', '       ja oben     ; wenn r1 > r2'],
   },
   js: {
-    text: 'Springt, wenn das letzte Rechenergebnis negativ war. Nach `cmp a, b` ist das a − b; läuft diese Rechnung über, stimmt das Vorzeichen nicht mehr. Für a < b nimmst du deshalb `jlt`.',
+    text: 'Springt, wenn das letzte Rechenergebnis negativ war. Nach `cmp a, b` ist das a − b; weil dabei ein Überlauf das Vorzeichen verfälschen kann, nimmst du für a < b lieber `jlt`.',
     line: 'springt zu {target}, wenn das letzte Ergebnis < 0 war',
     example: ['oben:  add r1, 1', '       js oben    ; solange r1 < 0'],
   },
   jns: {
-    text: 'Springt, wenn das letzte Rechenergebnis nicht negativ war, also 0 oder größer. Nach `cmp a, b` ist das a − b; läuft diese Rechnung über, stimmt das Vorzeichen nicht mehr. Für a ≥ b nimmst du deshalb `jge`.',
+    text: 'Springt, wenn das letzte Rechenergebnis nicht negativ war, also 0 oder größer. Nach `cmp a, b` ist das a − b; weil dabei ein Überlauf das Vorzeichen verfälschen kann, nimmst du für a ≥ b lieber `jge`.',
     line: 'springt zu {target}, wenn das letzte Ergebnis ≥ 0 war',
     example: ['oben:  sub r1, 1', '       jns oben   ; bis r1 negativ ist'],
   },
@@ -196,7 +196,7 @@ export default {
     example: ['mov r1, INPUT  ; Adresse der Eingabe', 'ldbs r2, [r1]  ; erstes Byte'],
   },
   st: {
-    text: 'Speichert ein Register als Wort (4 Bytes). Links steht das Register, rechts das Ziel im Speicher. Die Adresse muss ein Vielfaches von 4 sein.',
+    text: 'Speichert ein Register als Wort (4 Bytes): links das Register, rechts das Ziel im Speicher. Die Adresse muss ein Vielfaches von 4 sein.',
     line: 'speichert {0} als Wort bei {1}',
     example: ['mov r1, 7       ; r1 = 7', 'st r1, [INPUT]  ; 7 in den Speicher'],
   },
@@ -227,7 +227,7 @@ export default {
   },
   sys: {
     text: 'Ruft einen [Systemaufruf](handbuch:systemaufrufe) der Maschine: Eingabe, Ausgabe, Heap oder Zufallszahlen. Ein Ergebnis steht in `r0`, andere Register ändern sich nicht.',
-    line: 'Systemaufruf {0}, Ergebnis in r0',
+    line: 'Systemaufruf {0}, ändert höchstens r0',
     example: ['mov r0, 42     ; r0 = 42', 'sys WRITE_INT  ; gibt 42 aus'],
   },
   nop: {

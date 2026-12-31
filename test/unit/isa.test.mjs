@@ -33,6 +33,7 @@ test('every mnemonic has text, line and a two-line example in both languages, no
     for (const [m, x] of Object.entries(texts)) {
       assert.deepEqual(Object.keys(x).sort(), ['example', 'line', 'text'], `${lang} ${m}`);
       assert.ok(x.text.trim() && x.line.trim(), `${lang} ${m}`);
+      assert.ok(x.text.split(/[.!?] /).length <= 2, `${lang} ${m}: more than two sentences`);
       assert.equal(x.example.length, 2, `${lang} ${m}`);
       assert.ok(x.example.every((l) => l.length <= 44), `${lang} ${m}: example too wide for a phone`);
     }
@@ -81,6 +82,7 @@ test('filter: mnemonics, aliases and words from the description', () => {
   assert.deepEqual(found('ohne Vorzeichen a <').sort(), [], 'every word has to occur');
   assert.ok(found('Rücksprungadresse').includes('ret'));
   assert.ok(found('unsigned', isaEn).includes('jb'));
+  assert.deepEqual([...filterIsa('springen', isaDe, (m) => (m === 'ja' ? 'Vergleichen und springen' : ''))], ['ja'], 'group title');
   assert.deepEqual(found('handbuch'), [], 'link targets are not text');
   for (const q of ['xyzzy', '.*', '(', '\\', '{0}', '<b>', 'a'.repeat(100000)]) assert.deepEqual(found(q), [], q.slice(0, 10));
   assert.equal(isaEntry('constructor'), null);
@@ -113,7 +115,7 @@ test('meaning of one instruction of every format', () => {
   assert.equal(say('jmp r1').meaning, 'springt zu der Adresse in r1'); // R, target in a register
   assert.equal(say('call r1', 'en').meaning, 'calls the subroutine at the address in r1');
   assert.equal(say('ld r0, [fp - 8]').meaning, 'r0 = Wort im Speicher bei [fp - 8]'); // I
-  assert.equal(say('sys WRITE_INT', 'en').meaning, 'system call WRITE_INT, a result is in r0'); // I
+  assert.equal(say('sys WRITE_INT', 'en').meaning, 'system call WRITE_INT, changes at most r0'); // I
   assert.equal(say('jlt loop.next').meaning, 'springt zu loop.next, wenn a < b (mit Vorzeichen)'); // J
   assert.equal(say('jlt 0x0104', 'en').meaning, 'jumps to 0x0104 if a < b (signed)');
   // Not an instruction, and forms the disassembler never prints.

@@ -46,6 +46,7 @@ export function createIsaList({ t, texts, headingLevel = 3, op = null }) {
     },
   });
   const entries = new Map();
+  const titles = new Map(ISA_GROUPS.flatMap((g) => g.mnemonics.map((m) => [m, t(`isa.group.${g.id}`)])));
   const groups = ISA_GROUPS.map((g) => {
     const nodes = g.mnemonics.map((m) => {
       const node = entryNode({ t, texts, headingLevel: headingLevel + 1 }, m);
@@ -56,7 +57,7 @@ export function createIsaList({ t, texts, headingLevel = 3, op = null }) {
   });
 
   function apply() {
-    const found = filterIsa(input.value, texts);
+    const found = filterIsa(input.value, texts, (m) => titles.get(m));
     for (const [m, node] of entries) node.hidden = !found.has(m);
     for (const g of groups) g.node.hidden = !g.mnemonics.some((m) => found.has(m));
     setText(status, found.size ? t('isa.count', { count: found.size, total: entries.size }) : t('isa.none', { query: input.value.trim() }));

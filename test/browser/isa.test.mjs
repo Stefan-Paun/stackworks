@@ -90,6 +90,16 @@ test('the next instruction and its meaning while paused; the link opens the entr
     await app.press('z');
     await app.until(`${NEXT} === 'Als Nächstes: halt beendet das Programm'`, 'back before halt');
 
+    // Links between manual topics stay in the tab and do not end the run either.
+    await app.click('.manual-tab a[href="#/manual/befehle"]');
+    await app.until(`document.activeElement.textContent === 'Befehle'`, 'topic in the tab');
+    await app.click('.manual-tab a[href="#/manual/befehlsliste"]');
+    await app.until(`(${SHOWN}).length === 47`, 'list in the tab');
+    assert.equal(await app.evaluate('location.hash'), '#/sandbox');
+    await app.evaluate(`document.querySelector('.isa-filter').focus()`);
+    await app.insertText('springen');
+    await app.until(`(${SHOWN}).length === 17`, 'a word of the group title');
+
     // A forgotten halt: the word behind the program is no instruction.
     await app.setCode('        nop\n');
     await app.click('.dbg-primary');

@@ -6,7 +6,7 @@ export default {
     example: ['mov r1, 42  ; r1 = 42', 'mov r2, r1  ; r2 = 42'],
   },
   movhi: {
-    text: 'Sets the upper 16 bits of a register, the lower 16 bits stay. With a `mov` before it, this builds any 32-bit number. That is exactly what `li` does.',
+    text: 'Sets the upper 16 bits of a register, the lower 16 bits stay. With a `mov` before it, this builds any 32-bit number, which is exactly what `li` does.',
     line: 'upper 16 bits of {0} = {1}, the lower ones stay',
     example: ['mov r1, 16   ; r1 = 16', 'movhi r1, 1  ; r1 = 65552'],
   },
@@ -41,12 +41,12 @@ export default {
     example: ['mov r1, -1      ; 4294967295', 'divu r2, r1, 2  ; r2 = 2147483647'],
   },
   rem: {
-    text: 'Remainder of the signed division. It has the sign of the first value: −7 divided by 2 leaves −1. A division by 0 stops the program with an error.',
+    text: 'Remainder of the signed division; it has the sign of the first value: −7 divided by 2 leaves −1. A division by 0 stops the program with an error.',
     line: '{0} = remainder of {1} / {2}, signed',
     example: ['mov r1, -7     ; r1 = -7', 'rem r2, r1, 2  ; r2 = -1'],
   },
   remu: {
-    text: 'Remainder of the unsigned division. The remainder by n keeps a number in the range 0 to n − 1. A division by 0 stops the program with an error.',
+    text: 'Remainder of the unsigned division; the remainder by n is always between 0 and n − 1. A division by 0 stops the program with an error.',
     line: '{0} = remainder of {1} / {2}, unsigned',
     example: ['mov r1, 17      ; r1 = 17', 'remu r2, r1, 5  ; r2 = 2'],
   },
@@ -76,12 +76,12 @@ export default {
     example: ['mov r1, 0   ; r1 = 0', 'not r2, r1  ; r2 = -1'],
   },
   shl: {
-    text: 'Shifts all bits to the left, zeros come in on the right. By n bits means: times 2ⁿ (modulo 2³²). If the width is in a register, only its lowest 5 bits count.',
+    text: 'Shifts all bits to the left, zeros come in on the right: by n bits means times 2ⁿ (modulo 2³²). If the width is in a register, only its lowest 5 bits count.',
     line: '{0} = {1} shifted left by {2} bits',
     example: ['mov r1, 3      ; r1 = 3', 'shl r2, r1, 4  ; r2 = 48'],
   },
   shr: {
-    text: 'Shifts all bits to the right, zeros come in on the left. By n bits means: unsigned division by 2ⁿ, rounded down. For negative numbers use `sar`.',
+    text: 'Shifts all bits to the right, zeros come in on the left: by n bits means unsigned division by 2ⁿ, rounded down. For negative numbers use `sar`.',
     line: '{0} = {1} shifted right by {2} bits, zeros from the left',
     example: ['mov r1, 40     ; r1 = 40', 'shr r2, r1, 3  ; r2 = 5'],
   },
@@ -141,7 +141,7 @@ export default {
     example: ['top:   cmp r1, r2', '       jb top      ; if r1 < r2'],
   },
   jae: {
-    text: 'Jumps after `cmp a, b` if a ≥ b, unsigned: −1 counts as 4294967295. So a single comparison with the limit also catches negative values. For signed numbers use `jge`.',
+    text: 'Jumps after `cmp a, b` if a ≥ b, unsigned: −1 counts as 4294967295, so one comparison with the limit also catches negative values. For signed numbers use `jge`.',
     line: 'jumps to {target} if a ≥ b (unsigned)',
     example: ['top:   cmp r1, 64', '       jae top     ; r1 not in 0 to 63'],
   },
@@ -156,12 +156,12 @@ export default {
     example: ['top:   cmp r1, r2', '       ja top      ; if r1 > r2'],
   },
   js: {
-    text: 'Jumps if the last arithmetic result was negative. After `cmp a, b` that is a − b; if this subtraction overflows, its sign is wrong. That is why you use `jlt` for a < b.',
+    text: 'Jumps if the last arithmetic result was negative. After `cmp a, b` that is a − b; because an overflow there can falsify the sign, use `jlt` for a < b.',
     line: 'jumps to {target} if the last result was negative',
     example: ['top:   add r1, 1', '       js top     ; while r1 < 0'],
   },
   jns: {
-    text: 'Jumps if the last arithmetic result was not negative, that is 0 or greater. After `cmp a, b` that is a − b; if this subtraction overflows, its sign is wrong. That is why you use `jge` for a ≥ b.',
+    text: 'Jumps if the last arithmetic result was not negative, that is 0 or greater. After `cmp a, b` that is a − b; because an overflow there can falsify the sign, use `jge` for a ≥ b.',
     line: 'jumps to {target} if the last result was not negative',
     example: ['top:   sub r1, 1', '       jns top    ; until r1 is negative'],
   },
@@ -191,7 +191,7 @@ export default {
     example: ['mov r1, INPUT  ; address of the input', 'ldbs r2, [r1]  ; first byte'],
   },
   st: {
-    text: 'Stores a register as a word (4 bytes). The register is on the left, the target in memory on the right. The address must be a multiple of 4.',
+    text: 'Stores a register as a word (4 bytes): the register on the left, the target in memory on the right. The address must be a multiple of 4.',
     line: 'stores {0} as a word at {1}',
     example: ['mov r1, 7       ; r1 = 7', 'st r1, [INPUT]  ; 7 into memory'],
   },
@@ -222,7 +222,7 @@ export default {
   },
   sys: {
     text: 'Makes a [system call](manual:systemaufrufe) of the machine: input, output, heap or random numbers. A result is in `r0`, other registers do not change.',
-    line: 'system call {0}, a result is in r0',
+    line: 'system call {0}, changes at most r0',
     example: ['mov r0, 42     ; r0 = 42', 'sys WRITE_INT  ; prints 42'],
   },
   nop: {
