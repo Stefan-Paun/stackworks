@@ -727,7 +727,7 @@ input.reg-input { width: 100%; height: 22px; min-height: 22px; text-align: right
 .isa-entry { padding: var(--s3) 0; border-bottom: var(--w1) solid var(--rule-faint); }
 .isa-entry > * + * { margin-top: var(--s2); }
 .isa-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
-.isa-list .isa-head > :first-child { margin: 0; }
+.isa-list .isa-head > :first-child { margin: 0; scroll-margin-top: 96px; } /* clears the sticky filter */
 .isa-cycles { margin-left: auto; }
 .isa-facts { font-size: var(--fs-s); color: var(--ink-2); }
 .isa-list .isa-forms { list-style: none; padding: 0; }

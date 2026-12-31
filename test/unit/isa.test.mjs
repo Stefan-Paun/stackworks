@@ -115,7 +115,7 @@ test('meaning of one instruction of every format', () => {
   assert.equal(say('jmp r1').meaning, 'springt zu der Adresse in r1'); // R, target in a register
   assert.equal(say('call r1', 'en').meaning, 'calls the subroutine at the address in r1');
   assert.equal(say('ld r0, [fp - 8]').meaning, 'r0 = Wort im Speicher bei [fp - 8]'); // I
-  assert.equal(say('sys WRITE_INT', 'en').meaning, 'system call WRITE_INT, changes at most r0'); // I
+  assert.equal(say('sys WRITE_INT', 'en').meaning, 'system call WRITE_INT, changes only r0'); // I
   assert.equal(say('jlt loop.next').meaning, 'springt zu loop.next, wenn a < b (mit Vorzeichen)'); // J
   assert.equal(say('jlt 0x0104', 'en').meaning, 'jumps to 0x0104 if a < b (signed)');
   // Not an instruction, and forms the disassembler never prints.

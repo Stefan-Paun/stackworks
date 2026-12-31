@@ -164,3 +164,23 @@ for (const [width, height] of [[390, 844], [768, 1024], [1280, 720]]) {
     }
   });
 }
+
+test('low window: the filter does not cover the heading of the opened entry', T, async () => {
+  const app = await openApp(ctx, '/stapelwerk/en/#/setzwerk', { viewport: { width: 1280, height: 720 } });
+  try {
+    await app.click('.dbg-primary');
+    await app.press('Escape');
+    for (let i = 0; i < 6; i++) await app.press('s');
+    await app.until(`/^Next: mov fp, sp/.test(${NEXT})`, 'inside the function');
+    await app.click('.next-link');
+    await app.until(`document.activeElement.matches('.isa-head > *')`, 'focus on the entry');
+    assert.equal(await app.evaluate(`(() => {
+      const h = document.activeElement;
+      const r = h.getBoundingClientRect();
+      return document.elementFromPoint(r.left + 3, r.top + r.height / 2) === h;
+    })()`), true);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+});

@@ -227,7 +227,7 @@ export default {
   },
   sys: {
     text: 'Ruft einen [Systemaufruf](handbuch:systemaufrufe) der Maschine: Eingabe, Ausgabe, Heap oder Zufallszahlen. Ein Ergebnis steht in `r0`, andere Register ändern sich nicht.',
-    line: 'Systemaufruf {0}, ändert höchstens r0',
+    line: 'Systemaufruf {0}, ändert nur r0',
     example: ['mov r0, 42     ; r0 = 42', 'sys WRITE_INT  ; gibt 42 aus'],
   },
   nop: {

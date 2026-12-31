@@ -222,7 +222,7 @@ export default {
   },
   sys: {
     text: 'Makes a [system call](manual:systemaufrufe) of the machine: input, output, heap or random numbers. A result is in `r0`, other registers do not change.',
-    line: 'system call {0}, changes at most r0',
+    line: 'system call {0}, changes only r0',
     example: ['mov r0, 42     ; r0 = 42', 'sys WRITE_INT  ; prints 42'],
   },
   nop: {
